@@ -1,5 +1,6 @@
 import { UNIT_STATS, UNIT_TYPES, buildTime, effectiveMove, hitsOf, isCoastal, unitDisplayName, type City, type PlayerView, type Unit, type UnitType } from '../engine';
 import { describeOrders } from './actions';
+import { GROUND_NAMES } from './ground';
 
 /** "arrives turn 153 · fuel 4" as "Arrives Turn 153 · Fuel 4": the first letter of every word, for the labels on the map. */
 export function titleCase(text: string): string {
@@ -13,6 +14,19 @@ export function groundUnder(view: PlayerView, u: Pick<Unit, 'type' | 'x' | 'y'> 
   if (view.terrain[u.y * view.width + u.x] !== 'land') return null; // e.g. an enemy Army seen aboard a ship
   const r = view.relief[u.y * view.width + u.x];
   return r ? r.charAt(0).toUpperCase() + r.slice(1) : null;
+}
+
+/**
+ * Where a unit is, for its panel: the city's name or the kind of ground (or sea), then the square's coordinates, and the
+ * carrier it is aboard, if any. "Reykjavik (41,3)", "Forest (40,2)", "Sea (38,2) aboard 1187th Transport".
+ */
+export function locationText(view: PlayerView, u: Unit): string {
+  const i = u.y * view.width + u.x;
+  const city = view.knownCities.find((c) => c.x === u.x && c.y === u.y);
+  const relief = view.relief?.[i];
+  const place = city ? city.name : view.terrain[i] === 'water' ? 'Sea' : relief ? GROUND_NAMES[relief] : 'Land';
+  const host = u.carriedBy === null ? undefined : view.myUnits.find((h) => h.id === u.carriedBy);
+  return `${place} (${u.x},${u.y})${host ? ` aboard ${unitDisplayName(host)}` : ''}`;
 }
 
 export function pathLabel(turn: number, arrival: number | null, fuelLeft: number | null): string {

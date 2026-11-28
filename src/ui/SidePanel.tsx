@@ -6,7 +6,7 @@ import { ActionBar } from './ActionBar';
 import { ordersText } from './actions';
 import type { ActionId } from './keys';
 import { UNIT_GLYPH } from './colors';
-import { cargoAndPatrols, cargoLoad, cargoSummary, cityIsCoastal, groundUnder, patrolsFrom } from './labels';
+import { cargoAndPatrols, cargoLoad, cargoSummary, cityIsCoastal, groundUnder, locationText, patrolsFrom } from './labels';
 import { HealthBar, StatBar } from './UnitInfo';
 import { blur } from './blur';
 import { UNIT_ICONS } from './unitIcons';
@@ -79,8 +79,6 @@ function UnitDetails({ u, view, onAction, onSelectUnit, myColor }: {
   const st = UNIT_STATS[u.type];
   const cargo = view.myUnits.filter((c) => c.carriedBy === u.id).sort((a, b) => a.id - b.id);
   const [open, setOpen] = useState(false);
-  // In a city the card names it (in place of the terrain).
-  const inCity = u.carriedBy === null ? view.knownCities.find((c) => c.x === u.x && c.y === u.y) : undefined;
   // Fighters out on a patrol tied to this carrier are part of its group even while they are away.
   const away = st.carries.length > 0 ? patrolsFrom(view.myUnits, u) : [];
   // Everything standing on this square (not counting cargo): yours, then teammates' units in the open.
@@ -93,8 +91,8 @@ function UnitDetails({ u, view, onAction, onSelectUnit, myColor }: {
       <h3><span class="glyph owned" style={{ background: myColor }}>{UNIT_GLYPH[u.type]}</span> {unitDisplayName(u)}<Chevrons rank={rankOf(u.wins, u.type)} /></h3>
       {view.rules.promotions && st.promotes && <p>Rank: {RANK_NAMES[rankOf(u.wins, u.type)]}{u.wins ? ` (${u.wins} win${u.wins === 1 ? '' : 's'})` : ''}</p>}
       <p>Orders: {ordersText(view, u)}</p>
+      <p>Location: {locationText(view, u)}</p>
       {u.hunted !== undefined && <p class="crippled-tag">Manhunt on in this city: move out!</p>}
-      {inCity ? <p>Location: {inCity.name}</p> : groundUnder(view, u) && <p>Terrain: {groundUnder(view, u)}</p>}
       <HealthBar u={u} />
       <StatBar label="Moves" value={u.movesLeft} max={st.move} kind="moves" />
       {u.fuel !== null && st.range !== null && <StatBar label="Fuel" value={u.fuel} max={st.range} kind="fuel" low={u.fuel <= Math.ceil(st.range / 4)} />}

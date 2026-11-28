@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { buildTime } from '../../src/engine';
 import {
-  badgeMode, cargoLoad, cargoSummary, cityLabelVisible, cityStackTop, groundUnder, healthText, inProductionCount, pathLabel, pluralUnit, titleCase,
+  badgeMode, cargoLoad, cargoSummary, cityLabelVisible, cityStackTop, groundUnder, locationText, healthText, inProductionCount, pathLabel, pluralUnit, titleCase,
   statusLine, turnsToComplete, withArticle,
 } from '../../src/ui/labels';
 import { cargoAndPatrols, patrolsFrom } from '../../src/ui/labels';
@@ -14,6 +14,26 @@ describe('titleCase', () => {
     expect(titleCase('no known path')).toBe('No Known Path');
     expect(titleCase('Attack (62%)')).toBe('Attack (62%)');
     expect(titleCase('infiltrate · this turn')).toBe('Infiltrate · This Turn');
+  });
+});
+
+describe('locationText', () => {
+  const view = (relief: unknown) => ({
+    width: 4, relief, terrain: ['city', 'land', 'water', 'land'], knownCities: [{ x: 0, y: 0, name: 'Boston' }],
+    myUnits: [{ id: 4, type: 'transport', owner: 0, x: 2, y: 0, name: null, carriedBy: null }],
+  }) as unknown as Parameters<typeof locationText>[0];
+  const at = (x: number, patch: object = {}) => ({ id: 9, type: 'army', x, y: 0, carriedBy: null, ...patch }) as unknown as Parameters<typeof locationText>[1];
+
+  it('names the city, the ground or the sea, with the coordinates', () => {
+    const v = view([null, 'mountain', null, 'forest']);
+    expect(locationText(v, at(0))).toBe('Boston (0,0)');
+    expect(locationText(v, at(1))).toBe('Mountains (1,0)');
+    expect(locationText(v, at(2, { type: 'fighter' }))).toBe('Sea (2,0)');
+    expect(locationText(view(undefined), at(1))).toBe('Land (1,0)');
+  });
+
+  it('says what a carried unit is aboard', () => {
+    expect(locationText(view(undefined), at(2, { carriedBy: 4 }))).toMatch(/^Sea \(2,0\) aboard .*Transport$/);
   });
 });
 
