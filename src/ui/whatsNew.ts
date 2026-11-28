@@ -16,6 +16,13 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: 'unit-location',
+    version: '0.9.168',
+    date: '2026-11-28',
+    title: 'Where a unit is',
+    text: ['Under a unit\'s orders the panel now shows its location: the city or terrain (or sea), the coordinates, and what it is aboard.'],
+  },
+  {
     id: 'ferry-queue',
     version: '0.9.167',
     date: '2026-11-27',
