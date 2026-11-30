@@ -74,4 +74,5 @@ units rule on, older games replay differently; older saves load from their saved
 // 49: a ferry carrier waits beside a drop square its own side fills, and says when an enemy holds it.
 // 50: an Air Transport at an Airbase also loads the units on the base's own square, not only those beside it, and
 // an air route drops its units onto the Airbase square while there is room there.
-export const RULES_VERSION = 50;
+// 51: Airbase routes: units arriving at an Airbase are sent on to a city or another own Airbase.
+export const RULES_VERSION = 51;

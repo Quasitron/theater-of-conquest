@@ -45,6 +45,8 @@ export interface Unit {
   blockedTurns: number;
   /** A spy whose revolt failed but got away: the id of the city where the manhunt is on (cleared when it moves). */
   hunted?: number;
+  /** An Airbase's standing routes: units that arrive at it with no orders are sent on (see CityRoute). */
+  routes?: CityRoute[];
   /** A carrier on a ferry route: the route's id. It stays when the orders end (paused), so the route can be resumed. */
   ferry?: number;
   /** A patrol that was interrupted (an enemy came near, the way was blocked, fuel ran low): kept so it can be resumed. */
@@ -56,7 +58,7 @@ export type Orders =
   | {
       kind: 'goto';
       target: Pos;
-      /** Set on units following a city route: the destination city. Orders end if it is lost. */
+      /** Set on units following a route: the destination city, or an Airbase written as -(unit id) - 1. Orders end if it is lost. */
       routeCity?: number;
       /** Turns a blocked path is waited out before the orders end (default 3). */
       wait?: number;
@@ -92,7 +94,10 @@ export type OrdersEndReason =
   | 'arrived' | 'blocked' | 'enemySighted' | 'lowFuel' | 'nothingToExplore' | 'nothingToHunt' | 'vehicleAboard' |'cityFound' | 'returning' | 'destinationLost' | 'dropHeld'
   | 'baseLost' | 'baseOutOfRange' | 'repaired' | 'cityLost' | 'escortLost' | 'crippled';
 
-/** A city's standing route: matching units it builds head for another city of the owner. */
+/**
+ * A standing route of a city or Airbase: matching units that a city builds, or that arrive there, head for the
+ * destination. `destId` is a city id, or (Airbase routes only) an Airbase written as -(unit id) - 1.
+ */
 export interface CityRoute {
   destId: number;
   /** Unit types that follow the route. */
@@ -219,7 +224,7 @@ export type Command =
   | { type: 'goHome'; player: PlayerId; unitId: number; repair?: boolean }
   /** Replaces all of the city's routes with this one (or clears them with null). The only route command before 0.9.65. */
   | { type: 'setRoute'; player: PlayerId; cityId: number; route: Omit<CityRoute, 'by'> | null }
-  /** Replaces all of the city's routes with this list (empty clears them). */
+  /** Replaces all of the city's routes with this list (empty clears them). A negative cityId, -(unit id) - 1, is an Airbase. */
   | { type: 'setRoutes'; player: PlayerId; cityId: number; routes: Omit<CityRoute, 'by'>[] }
   /** Turns an Army or Armor into an Airbase where it stands (Advanced units rule); it cannot change back. */
   | { type: 'buildAirbase'; player: PlayerId; unitId: number }

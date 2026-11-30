@@ -10,6 +10,17 @@ export const friendlyCities = (v: PlayerView): PlayerView['knownCities'] => [
   ...v.knownCities.filter((c) => c.owner !== null && c.owner !== v.me && v.allies.includes(c.owner)),
 ];
 
+/**
+ * Where a route from `from` (a city id, or an Airbase written as -(unit id) - 1) may lead: your cities and your
+ * teammates', and from an Airbase your other Airbases too.
+ */
+export function routeDestinations(v: PlayerView, from: number): { id: number; name: string; x: number; y: number; owner: number | null }[] {
+  const bases = from < 0
+    ? v.myUnits.filter((u) => u.type === 'airbase').map((u) => ({ id: -u.id - 1, name: `Airbase ${u.x},${u.y}`, x: u.x, y: u.y, owner: u.owner }))
+    : [];
+  return [...friendlyCities(v), ...bases.filter((b) => b.id !== from)];
+}
+
 /** The own Airbase an aircraft is parked at, if it is at one. */
 export const airbaseUnder = (view: PlayerView, u: Unit): Unit | undefined =>
   u.carriedBy === null ? undefined : view.myUnits.find((h) => h.id === u.carriedBy && h.type === 'airbase');

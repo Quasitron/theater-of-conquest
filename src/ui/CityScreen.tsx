@@ -8,7 +8,7 @@ import { cityIsCoastal, inProductionCount, statsText, turnsToComplete } from './
 import { PlacedDialog } from './LeaderLine';
 import type { Pt } from './placement';
 import { blur } from './blur';
-import { friendlyCities, ordersText } from './actions';
+import { ordersText, routeDestinations } from './actions';
 import { Chevrons } from './Chevrons';
 import { UnitCard } from './UnitCard';
 
@@ -31,30 +31,32 @@ interface Props {
   onClose: () => void;
   /** Opens on the Production list (a prompt to choose) rather than the city's info. */
   startOnProduction?: boolean;
+  /** `city` stands for an Airbase (its id -(unit id) - 1): only its routes are shown. */
+  airbase?: boolean;
 }
 
 
-function routeSummary(view: PlayerView, route: CityRoute): string {
-  const dest = friendlyCities(view).find((c) => c.id === route.destId);
+export function routeSummary(view: PlayerView, route: CityRoute, from: number): string {
+  const dest = routeDestinations(view, from).find((c) => c.id === route.destId);
   const types = route.types.map((t) => UNIT_STATS[t].name).join(', ');
   const on = route.arrival === 'explore' ? 'Explore' : route.arrival === 'sentry' ? 'Sentry' : 'Wait for orders';
-  return `${types} → ${dest ? dest.name : 'a lost city'} (${on})`;
+  return `${types} → ${dest ? dest.name : 'a lost destination'} (${on})`;
 }
 
-export function CityScreen({ view, city, anchor, color, error, onPick, onRename, onSetNext, onSetRoutes, onSelectUnit, onClose, startOnProduction = false }: Props) {
+export function CityScreen({ view, city, anchor, color, error, onPick, onRename, onSetNext, onSetRoutes, onSelectUnit, onClose, startOnProduction = false, airbase = false }: Props) {
   const coastal = cityIsCoastal(view, city);
   const ROWS: (UnitType | null)[] = [null, ...buildableTypes(view.rules)];
   const usable = (t: UnitType | null) => t === null || coastal || UNIT_STATS[t].domain !== 'sea';
   // The highlight is a pending choice: OK and Enter apply it, Esc drops it.
   const [cursor, setCursor] = useState<UnitType | null>(city.production);
   const [hover, setHover] = useState<UnitType | null>(null);
-  const [mode, setMode] = useState<'list' | 'city' | 'route'>(startOnProduction ? 'list' : 'city');
+  const [mode, setMode] = useState<'list' | 'city' | 'route'>(airbase ? 'route' : startOnProduction ? 'list' : 'city');
   const [name, setName] = useState(city.name);
 
   // Route form: unit types the route cannot serve are greyed out, per the chosen destination.
   // Your own cities come first, then your allies'.
   const mineFirst = (c: { owner: number | null }) => (c.owner === view.me ? 0 : 1);
-  const others = friendlyCities(view).filter((c) => c.id !== city.id).sort((a, b) => mineFirst(a) - mineFirst(b) || a.name.localeCompare(b.name));
+  const others = routeDestinations(view, city.id).filter((c) => c.id !== city.id).sort((a, b) => mineFirst(a) - mineFirst(b) || a.name.localeCompare(b.name));
   // A city can have several routes, each unit type on at most one. The form edits one of them (or a new one).
   const routes = city.routes ?? [];
   const first = routes[0];
@@ -64,7 +66,7 @@ export function CityScreen({ view, city, anchor, color, error, onPick, onRename,
   const [blockWait, setBlockWait] = useState(first?.blockWait ?? 3);
   const [arrival, setArrival] = useState<'wait' | 'sentry' | 'explore'>(first?.arrival ?? 'wait');
   const dest = others.find((c) => c.id === destId) ?? null;
-  const canGo = dest ? routeUnitTypes(pathMapFromView(view), city, dest) : null;
+  const canGo = dest ? routeUnitTypes(pathMapFromView(view), city, dest, dest.id < 0) : null;
   const chosen = canGo ? routeTypes.filter((t) => canGo[t]) : [];
   const toggleType = (t: UnitType) =>
     setRouteTypes(routeTypes.includes(t) ? routeTypes.filter((x) => x !== t) : [...routeTypes, t]);
@@ -94,7 +96,7 @@ export function CityScreen({ view, city, anchor, color, error, onPick, onRename,
   /** Where a type already goes on one of the city's other routes, for the checkbox hint. */
   const takenBy = (t: UnitType): string | null => {
     const r = routes.find((x, i) => i !== editing && x.types.includes(t));
-    return r ? friendlyCities(view).find((c) => c.id === r.destId)?.name ?? 'another city' : null;
+    return r ? others.find((c) => c.id === r.destId)?.name ?? 'another destination' : null;
   };
 
   const commit = () => {
@@ -161,7 +163,7 @@ export function CityScreen({ view, city, anchor, color, error, onPick, onRename,
   );
 
   return (
-    <PlacedDialog anchor={anchor} label={`City ${city.name}`} onKey={onKey} wide={mode === 'list'}>
+    <PlacedDialog anchor={anchor} label={airbase ? city.name : `City ${city.name}`} onKey={onKey} wide={mode === 'list'}>
       {mode === 'list' ? (
         <>
           <h2>{city.name} <span class="muted">Production</span></h2>
@@ -229,17 +231,19 @@ export function CityScreen({ view, city, anchor, color, error, onPick, onRename,
                 {' '}<span class="muted">{ordersText(view, u) === 'None' ? '· no orders' : `· ${ordersText(view, u)}`}</span>
               </li>)}</ul>}
           {bar ?? <p class="muted">Not building anything.</p>}
-          {routes.map((r) => <p class="muted" key={`${r.destId}-${r.types.join()}`}>Route: {routeSummary(view, r)}</p>)}
+          {routes.map((r) => <p class="muted" key={`${r.destId}-${r.types.join()}`}>Route: {routeSummary(view, r, city.id)}</p>)}
         </>
       ) : (
         <>
           <h2>{city.name} <span class="muted">Route</span></h2>
-          <p class="muted">New units built here that match the types below head for the destination. A city can have several routes, each unit type on one of them.</p>
+          <p class="muted">{airbase
+            ? 'Units of the types below that arrive here with no orders head for the destination, including those an air route sets down. Several routes are possible, each unit type on one of them.'
+            : 'New units built here that match the types below head for the destination. A city can have several routes, each unit type on one of them.'}</p>
           {routes.length > 0 && (
             <ul class="plain-list route-list">
               {routes.map((r, i) => (
                 <li key={`${r.destId}-${r.types.join()}`}>
-                  <span class={i === editing ? 'route-current' : ''}>{routeSummary(view, r)}</span>
+                  <span class={i === editing ? 'route-current' : ''}>{routeSummary(view, r, city.id)}</span>
                   {' '}<button class="linklike" onClick={(e) => { blur(e); edit(i); }}>Edit</button>
                   {' '}<button class="linklike" onClick={(e) => { blur(e); removeRoute(i); }}>Remove</button>
                 </li>
@@ -279,7 +283,7 @@ export function CityScreen({ view, city, anchor, color, error, onPick, onRename,
               <option value="explore">Explore</option>
             </select>
           </label>
-          {others.length === 0 && <p class="muted">You need another city to route to.</p>}
+          {others.length === 0 && <p class="muted">{airbase ? 'You need a city or another Airbase to route to.' : 'You need another city to route to.'}</p>}
         </>
       )}
       {error && <p class="error" role="alert">{error}</p>}
@@ -287,11 +291,11 @@ export function CityScreen({ view, city, anchor, color, error, onPick, onRename,
         {mode === 'list' && <button onClick={(e) => { blur(e); setMode('city'); }}>City</button>}
         {mode === 'city' && <button onClick={(e) => { blur(e); setMode('list'); }}>Production…</button>}
         {mode === 'city' && onSetRoutes && <button onClick={(e) => { blur(e); setMode('route'); }}>Route…</button>}
-        {mode === 'route' && <button onClick={(e) => { blur(e); setMode('city'); }}>Back</button>}
+        {mode === 'route' && <button onClick={(e) => { blur(e); if (airbase) onClose(); else setMode('city'); }}>{airbase ? 'Close' : 'Back'}</button>}
         {mode === 'route'
           ? (
             <>
-              {routes.length > 0 && <button onClick={(e) => { blur(e); if (onSetRoutes?.([])) { edit(null); setMode('city'); } }}>Clear All</button>}
+              {routes.length > 0 && <button onClick={(e) => { blur(e); if (onSetRoutes?.([])) { edit(null); if (!airbase) setMode('city'); } }}>Clear All</button>}
               <button class="primary" disabled={chosen.length === 0} onClick={(e) => { blur(e); saveRoute(); }}>{editing === null ? 'Add Route' : 'Set Route'}</button>
             </>
           )
