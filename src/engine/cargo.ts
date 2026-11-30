@@ -27,7 +27,7 @@ function roomWhenLeft(s: GameState, carrier: Unit, troops: Unit[]): boolean {
 export function loadUnits(s: GameState, t: Unit, unitIds: number[]): string | null {
   if (UNIT_STATS[t.type].carries.length === 0) return 'this unit cannot carry cargo';
   // An APC (Armored Personnel Carrier) loads on any land square; ships and carriers only in a friendly city. An Air
-  // Transport also loads at an Airbase, from the squares around it.
+  // Transport also loads at an Airbase, from its square and the squares around it.
   const air = t.type === 'airCargo';
   const atBase = air && airbaseUnder(s, t) !== undefined;
   if (!inFriendlyCity(s, t) && t.type !== 'troopTransport' && !atBase) return air ? 'can only load in a friendly city or at an Airbase' : 'can only load in a friendly city';
@@ -36,7 +36,7 @@ export function loadUnits(s: GameState, t: Unit, unitIds: number[]): string | nu
   for (const id of unitIds) {
     const u = s.units.find((x) => x.id === id);
     if (!u || u.owner !== t.owner) return 'not your unit';
-    const near = atBase ? chebyshev(s, u, t) === 1 : u.x === t.x && u.y === t.y;
+    const near = atBase ? chebyshev(s, u, t) <= 1 : u.x === t.x && u.y === t.y;
     if (u.carriedBy !== null || !near || !canCarry(t.type, u.type)) return 'unit cannot board here';
     if (atBase && u.movesLeft <= 0) return 'that unit has no moves left';
     boarding.push(u);

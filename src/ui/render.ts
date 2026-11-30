@@ -6,7 +6,7 @@ import { TERRAIN_COLORS, UNIT_GLYPH } from './colors';
 import { GROUND_COLORS, drawGround, groundAt } from './ground';
 import { FLAT, drawGroundLayer, surfaceAt } from './terrainTiles';
 import { drawRivers } from './riverArt';
-import { badgeMode, cityLabelVisible, cityStackTop, titleCase } from './labels';
+import { airbaseCounts, badgeMode, cityLabelVisible, cityStackTop, titleCase } from './labels';
 import type { GroupBox } from './group';
 import { fightActors, fightFrame, type Fight } from './fights';
 import { ICON_MIN_TILE, cityImage, iconFlipped, iconImage, iconSize } from './unitIcons';
@@ -492,7 +492,9 @@ export function drawMap(ctx: CanvasRenderingContext2D, o: DrawOptions): void {
       if (mx === e.x && my === e.y && !hidden(mx, my)) {
         unitMark(sx, sy, colors[e.owner], e.type, alpha, 1, 0.5, 0.5, false, e.rank ?? 0);
         const n = foeCount.get(key) ?? 1;
-        if (n > 1) badge(sx, sy, n, alpha);
+        // An enemy Airbase is not counted among the units on its square.
+        const onBase = view.enemies.some((b) => b.type === 'airbase' && `${b.x},${b.y},${b.visibleNow}` === key);
+        if (n > 1) badge(sx, sy, onBase ? n - 1 : n, alpha);
       }
     });
   }
@@ -549,6 +551,32 @@ export function drawMap(ctx: CanvasRenderingContext2D, o: DrawOptions): void {
     });
   }
 
+  /** Top-left badge on an Airbase square: the aircraft parked there, white on blue (a blue dot on small tiles). */
+  const planeBadge = (sx: number, sy: number, count: number, alpha = 1) => {
+    const cx = sx + t * 0.2;
+    const cy = sy + t * 0.2;
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = '#1565d8';
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = Math.max(1, t * 0.025);
+    ctx.beginPath();
+    if (badgeMode(t) === 'dot') {
+      ctx.arc(cx, cy, t * 0.1, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      return;
+    }
+    ctx.roundRect(sx + t * 0.02, cy - t * 0.17, t * 0.46, t * 0.34, t * 0.17);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#fff';
+    ctx.font = `bold ${Math.round(t * 0.23)}px system-ui, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`\u2708${count}`, sx + t * 0.25, cy + 1);
+    ctx.globalAlpha = 1;
+  };
+
   // Own top-level units outside own cities.
   // The unit that needs orders is drawn last, so it is the one that shows when several share a square (an enemy city).
   const outside = showUnits ? [...view.myUnits].sort((a, b) => Number(blinking(a)) - Number(blinking(b))) : [];
@@ -566,10 +594,16 @@ export function drawMap(ctx: CanvasRenderingContext2D, o: DrawOptions): void {
     each((mx, my, sx, sy) => {
       if (mx !== u.x || my !== u.y || hidden(mx, my)) return;
       // The units under the active one are faded and carry no rank chevrons, which would read as the active unit's.
-      unitMark(sx, sy, colors[view.me], face(u).type, ua, 1, 0.5, 0.5, left(face(u)), underActive(u) ? 0 : rankOf(face(u).wins, face(u).type));
+      const field = airbaseCounts(view, u.x, u.y);
+      // On an Airbase square the top-left holds the aircraft count, in place of rank chevrons.
+      unitMark(sx, sy, colors[view.me], face(u).type, ua, 1, 0.5, 0.5, left(face(u)), underActive(u) || (field && field.planes.length > 0) ? 0 : rankOf(face(u).wins, face(u).type));
       sentryTag(face(u), sx + t * 0.5, sy + t * 0.5, 1, ua);
       const cargo = view.myUnits.filter((c) => c.carriedBy === u.id).length;
-      if (cargo > 0) badge(sx, sy, cargo, ua);
+      if (field) {
+        // Units sharing the square (the base itself not counted) at the top right, parked aircraft at the top left.
+        if (field.troops > 0) badge(sx, sy, field.troops, ua);
+        if (field.planes.length > 0) planeBadge(sx, sy, field.planes.length, ua);
+      } else if (cargo > 0) badge(sx, sy, cargo, ua);
       else if (stackSize(u.x, u.y) > 1) badge(sx, sy, stackSize(u.x, u.y), ua); // stacking rule: how many share the square
       // The units under the active one keep their pictures (faded) but not their warnings, which would read as the active unit's.
       if (isCrippled(u) && !underActive(u)) {
@@ -625,8 +659,9 @@ export function drawMap(ctx: CanvasRenderingContext2D, o: DrawOptions): void {
     // of every other count).
     if (activeUnit && activeUnit.carriedBy === null && !(gliding && gliding.unitId === activeUnit.id) && !inOwnCity(activeUnit.x, activeUnit.y)) {
       const cargo = view.myUnits.filter((c) => c.carriedBy === activeUnit.id).length;
-      const n = cargo > 0 ? cargo : stackSize(activeUnit.x, activeUnit.y);
-      if (n > 1) each((mx, my, sx, sy) => { if (mx === activeUnit.x && my === activeUnit.y && !hidden(mx, my)) badge(sx, sy, n); });
+      const field = airbaseCounts(view, activeUnit.x, activeUnit.y);
+      const n = field ? field.troops : cargo > 0 ? cargo : stackSize(activeUnit.x, activeUnit.y);
+      if (n > (field ? 0 : 1)) each((mx, my, sx, sy) => { if (mx === activeUnit.x && my === activeUnit.y && !hidden(mx, my)) badge(sx, sy, n); });
     }
   }
 

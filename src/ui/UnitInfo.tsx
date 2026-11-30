@@ -84,7 +84,7 @@ export function UnitInfo({ view, unit, onRename, onOrders, onClose }: Props) {
         {st.range !== null ? `, range ${st.range}` : ''}
       </p>
       {UNIT_STATS[unit.type].carries.length > 0 && (
-        <p>{cargoLoad(cargoUsed(cargo), cargoCapacity(unit))}{cargo.length > 0 && ` (${cargoSummary(cargo)})`}</p>
+        <p>{cargoLoad(cargoUsed(cargo), cargoCapacity(unit), unit.type)}{cargo.length > 0 && ` (${cargoSummary(cargo)})`}</p>
       )}
       <div class="picker-actions">
         <button onClick={(e) => {

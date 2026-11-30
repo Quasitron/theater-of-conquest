@@ -203,6 +203,25 @@ describe('Air Transport ferry routes', () => {
     expect(getPlayerView(s, 0).ferryRoutes[0].pickup.name).toBe('Airbase 6,1');
   });
 
+  it('picks up the units standing on the Airbase square itself', () => {
+    let s = game(true);
+    const base = addUnit(s, 'airbase', 0, 6, 1);
+    const p = addUnit(s, 'airCargo', 0, 6, 1, { carriedBy: base.id });
+    const armies = [1, 2, 3, 4].map(() => addUnit(s, 'army', 0, 6, 1, { orders: { kind: 'sentry' } }));
+    s = run(s, { type: 'setFerry', player: 0, unitId: p.id, ferry: { pickup: airbasePickup(base.id), drop: { x: 0, y: 1 }, waitFull: true } }).s;
+    expect(armies.filter((a) => at(s, a).carriedBy === p.id)).toHaveLength(4);
+    s = round(s);
+    expect(at(s, armies[0])).toMatchObject({ carriedBy: null, x: 0, y: 1 });
+  });
+
+  it('loads a unit on the Airbase square with Load', () => {
+    const s = game(true);
+    const base = addUnit(s, 'airbase', 0, 5, 1);
+    const p = addUnit(s, 'airCargo', 0, 5, 1, { carriedBy: base.id });
+    const army = addUnit(s, 'army', 0, 5, 1);
+    expect(at(run(s, { type: 'load', player: 0, transportId: p.id, unitIds: [army.id] }).s, army).carriedBy).toBe(p.id);
+  });
+
   it('comes back to an Airbase pickup and carries on, trip after trip', () => {
     let s = game(true);
     const base = addUnit(s, 'airbase', 0, 6, 1);

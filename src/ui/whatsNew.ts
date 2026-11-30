@@ -16,6 +16,13 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: 'airbase-square',
+    version: '0.9.169',
+    date: '2026-11-30',
+    title: 'Clearer Airbases',
+    text: ['An Air Transport now picks up units standing on the Airbase\'s own square, not only beside it.', 'On the map an Airbase shows the units sharing it at the top right and its aircraft on a blue plane badge at the top left. The panel lists the aircraft parked there.'],
+  },
+  {
     id: 'unit-location',
     version: '0.9.168',
     date: '2026-11-28',

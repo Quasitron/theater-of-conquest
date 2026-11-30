@@ -45,7 +45,7 @@ function takesArmor(s: GameState, u: Unit): boolean {
 }
 
 /**
- * The units on `from` (a city), or around it when `base` is the Airbase being used, that this carrier would take by
+ * The units on `from` (a city), or on and around it when `base` is the Airbase being used, that this carrier would take by
  * itself. An Air Transport takes Armies and Spies, and an Armor first on a route that ends at a city or Airbase.
  */
 function waitingUnits(s: GameState, u: Unit, from: Pos, base: boolean, armor: boolean): Unit[] {
@@ -56,7 +56,7 @@ function waitingUnits(s: GameState, u: Unit, from: Pos, base: boolean, armor: bo
       a.carriedBy === null &&
       a.owner === u.owner &&
       (base
-        ? chebyshev(s, a, from) === 1 && !cityAt(s, a.x, a.y) && (a.orders === null || a.orders.kind === 'sentry')
+        ? chebyshev(s, a, from) <= 1 && !cityAt(s, a.x, a.y) && (a.orders === null || a.orders.kind === 'sentry')
         : a.x === from.x && a.y === from.y) &&
       !(s.rules.sentriedStayAsGarrison && a.orders !== null) &&
       (!air || (isVehicle(a.type) ? armor && a.type === 'armor' : true)),
