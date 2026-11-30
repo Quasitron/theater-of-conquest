@@ -47,7 +47,7 @@ const KEY_MEANING: Record<(typeof KEY_ORDER)[number], string> = {
   ferry: 'Ferry Route: a Transport (or any other carrier except a Carrier) runs a standing route: it loads at a pickup city, sails to a drop square, puts everything ashore, and goes back, over and over. An Air Transport flies air routes of its own (see Air Transport). Routes are shared: pick an existing one to put another carrier on it. A route can wait at the pickup until the carrier is full. When an enemy comes near, or the pickup city is lost, the carrier waits for orders. If your own side fills the drop square, a carrier sails up beside it and waits for room; carriers meeting in a narrow place on their way in and out change places. With an enemy on the drop square the route stops and says so.',
   resumeFerry: 'Resume Route: a carrier whose ferry route was interrupted carries on with it.',
   resumePatrol: 'Resume Patrol: a unit whose patrol was interrupted (an enemy came near, the way was blocked, or it went home for fuel) takes it up again.',
-  load: 'Load units onto a carrier: a Transport, Carrier or Air Transport in your city or an ally\'s, an APC anywhere, or an Air Transport at an Airbase (from the squares around it).',
+  load: 'Load units onto a carrier: a Transport, Carrier or Air Transport in your city or an ally\'s, an APC anywhere, or an Air Transport at an Airbase (from its square and the squares around it).',
   unload: 'Unload what is aboard onto land or into a city.',
   clearOrders: 'Clear the unit\'s orders so it waits for you again.',
   disband: 'Disband (scrap) the unit. This cannot be undone.',
@@ -164,9 +164,9 @@ export function buildManual(): ManualSection[] {
       title: 'Air Transport',
       paragraphs: [
         'The Air Transport (Advanced units rule) has 4 spaces: Armies and Spies take one, Armor or an APC two, and only one vehicle may be aboard. An APC puts its troops out before it boards. The plane cannot attack, is easy prey for Fighters, and everything aboard dies with it if it is shot down or runs out of fuel.',
-        'It loads in your cities and your allies\', and at an Airbase from the squares around it (that uses the boarding unit\'s turn). Leaving a city, it takes waiting Armies and Spies by itself; vehicles board only with Load, or on an air route.',
+        'It loads in your cities and your allies\', and at an Airbase from its square and the squares around it (that uses the boarding unit\'s turn). Leaving a city, it takes waiting Armies and Spies by itself; vehicles board only with Load, or on an air route.',
         'Troops can jump anywhere: use Unload, then click a green square beside the plane. A drop is never onto an enemy or into a city that is not yours or a teammate\'s, and it uses the unit\'s turn; the plane can fly on. Vehicles get out only in a city or at an Airbase.',
-        'Air routes (the Ferry Route button) pick up at a city or Airbase. If the drop is a city or Airbase the plane lands there, and takes one waiting Armor along with troops. If the drop is open land, at least 2 squares from the pickup, the plane parachutes troops there from beside it and flies back, and takes no Armor. A flight between bases must fit the fuel; an airdrop must be reached and returned from on one tank. Air routes show orange and dotted on the Routes view.',
+        'Air routes (the Ferry Route button) pick up at a city or Airbase. If the drop is a city or Airbase the plane lands there, and takes one waiting Armor along with troops. At an Airbase they get out onto its square while it has room (with Stackable units, 4 land units), and beside it otherwise. If the drop is open land, at least 2 squares from the pickup, the plane parachutes troops there from beside it and flies back, and takes no Armor. A flight between bases must fit the fuel; an airdrop must be reached and returned from on one tank. Air routes show orange and dotted on the Routes view.',
       ],
     },
     {

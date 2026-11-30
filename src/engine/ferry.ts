@@ -45,7 +45,7 @@ function takesArmor(s: GameState, u: Unit): boolean {
 }
 
 /**
- * The units on `from` (a city), or around it when `base` is the Airbase being used, that this carrier would take by
+ * The units on `from` (a city), or on and around it when `base` is the Airbase being used, that this carrier would take by
  * itself. An Air Transport takes Armies and Spies, and an Armor first on a route that ends at a city or Airbase.
  */
 function waitingUnits(s: GameState, u: Unit, from: Pos, base: boolean, armor: boolean): Unit[] {
@@ -56,7 +56,7 @@ function waitingUnits(s: GameState, u: Unit, from: Pos, base: boolean, armor: bo
       a.carriedBy === null &&
       a.owner === u.owner &&
       (base
-        ? chebyshev(s, a, from) === 1 && !cityAt(s, a.x, a.y) && (a.orders === null || a.orders.kind === 'sentry')
+        ? chebyshev(s, a, from) <= 1 && !cityAt(s, a.x, a.y) && (a.orders === null || a.orders.kind === 'sentry')
         : a.x === from.x && a.y === from.y) &&
       !(s.rules.sentriedStayAsGarrison && a.orders !== null) &&
       (!air || (isVehicle(a.type) ? armor && a.type === 'armor' : true)),
@@ -159,8 +159,9 @@ function fitsAt(s: GameState, c: Unit, n: Pos): boolean {
 }
 
 /**
- * Puts the carrier's cargo ashore: in an own city everything leaves the carrier; elsewhere each unit goes to a free
- * square next to the carrier where it can stand (a city first, then the emptiest square). Units with no room stay
+ * Puts the carrier's cargo ashore: in an own city everything leaves the carrier; an Air Transport landed on an Airbase
+ * puts units on the base's square while it has room (stacking rule). Otherwise each unit goes to a free square next to
+ * the carrier where it can stand (a city first, then the emptiest square). Units with no room stay
  * aboard. Returns true when nothing is left aboard.
  */
 export function disembark(s: GameState, t: Unit, events: GameEvent[]): boolean {
@@ -169,11 +170,14 @@ export function disembark(s: GameState, t: Unit, events: GameEvent[]): boolean {
   if (inFriendlyCity(s, t)) return unloadCargo(s, t, null, events) === null && cargoOf(s, t).length === 0;
   const plane = t.type === 'airCargo';
   const drop = airDrop(s, t);
+  const onBase = airbaseUnder(s, t) !== undefined;
   const landed: number[] = [];
   for (const c of cargo) {
     let best: Pos | null = null;
     let bestScore = Infinity;
-    for (const n of neighbors(s, t.x, t.y)) {
+    // The Airbase it landed on comes first; the squares beside it only take what does not fit there.
+    if (onBase && fitsAt(s, c, t)) best = { x: t.x, y: t.y };
+    for (const n of best ? [] : neighbors(s, t.x, t.y)) {
       if (plane ? leavePlaneError(s, c, t, n) !== null : !fitsAt(s, c, n)) continue;
       const count = topLevelUnitsAt(s, n.x, n.y).length;
       // Stacking rule: pile onto one square (the fullest with room) so the weaker units are covered; otherwise spread out.
@@ -188,7 +192,7 @@ export function disembark(s: GameState, t: Unit, events: GameEvent[]): boolean {
     c.y = best.y;
     c.orders = null;
     if (plane) c.movesLeft = 0; // getting out is its turn
-    events.push({ type: 'unitMoved', unitId: c.id, from, to: { x: best.x, y: best.y } });
+    if (from.x !== best.x || from.y !== best.y) events.push({ type: 'unitMoved', unitId: c.id, from, to: { x: best.x, y: best.y } });
     landed.push(c.id);
   }
   if (landed.length > 0) events.push({ type: 'cargoUnloaded', transportId: t.id, owner: t.owner, unitIds: landed });

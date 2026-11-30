@@ -18,7 +18,7 @@ export const airbaseUnder = (view: PlayerView, u: Unit): Unit | undefined =>
 export const planeOnGround = (view: PlayerView, plane: Unit): boolean =>
   inOwnCity(view, plane) || inAllyCity(view, plane) || airbaseUnder(view, plane) !== undefined;
 
-/** Own units on the transport's square (or, for an Air Transport at an Airbase, beside it) that could board it, by id. */
+/** Own units on the transport's square (and, for an Air Transport at an Airbase, beside it) that could board it, by id. */
 export function loadCandidates(view: PlayerView, t: Unit): Unit[] {
   if (UNIT_STATS[t.type].carries.length === 0) return [];
   const aboard = view.myUnits.filter((c) => c.carriedBy === t.id);
@@ -26,7 +26,7 @@ export function loadCandidates(view: PlayerView, t: Unit): Unit[] {
   // Only units that still fit: a full transport has nothing to pick (so Load is not offered).
   return view.myUnits
     .filter((u) => u.id !== t.id && u.carriedBy === null && hostHasRoom(t, aboard, u.type) && (base
-      ? u.movesLeft > 0 && !inOwnCity(view, u) && chebyshev(view as unknown as MapLike, u, t) === 1
+      ? u.movesLeft > 0 && !inOwnCity(view, u) && chebyshev(view as unknown as MapLike, u, t) <= 1
       : u.x === t.x && u.y === t.y))
     .sort((a, b) => a.id - b.id);
 }

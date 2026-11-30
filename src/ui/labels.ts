@@ -69,8 +69,22 @@ export function cargoSummary(cargo: readonly Pick<Unit, 'type'>[]): string {
 }
 
 /** A carrier's load as "Cargo: 5/6 spaces used" (capacity shrinks with damage; an Armor takes two spaces, so this is not a unit count). */
-export function cargoLoad(used: number, capacity: number): string {
+export function cargoLoad(used: number, capacity: number, host?: UnitType): string {
+  // What stands on an Airbase are its aircraft, not cargo.
+  if (host === 'airbase') return `Aircraft: ${used}/${capacity}`;
   return `Cargo: ${used}/${capacity} spaces used`;
+}
+
+/**
+ * What to count on a square holding your Airbase: the land units sharing it (yours and your allies', not the base
+ * itself) and the aircraft parked on it. Null when you have no Airbase there.
+ */
+export function airbaseCounts(view: PlayerView, x: number, y: number): { base: Unit; troops: number; planes: Unit[] } | null {
+  const here = view.myUnits.filter((u) => u.carriedBy === null && u.x === x && u.y === y);
+  const base = here.find((u) => u.type === 'airbase');
+  if (!base) return null;
+  const troops = here.length - 1 + view.allyUnits.filter((a) => a.x === x && a.y === y).length;
+  return { base, troops, planes: view.myUnits.filter((c) => c.carriedBy === base.id).sort((a, b) => a.id - b.id) };
 }
 
 /** Aircraft out on a patrol tied to this carrier (not aboard it right now), by id. */
@@ -84,8 +98,8 @@ export function patrolsFrom(units: readonly Unit[], carrier: Pick<Unit, 'id'>): 
  * A carrier's whole group: those aboard plus those away on its patrols, since a patrolling fighter still holds
  * its place. "Cargo: 6/8 spaces used · 2 away" means 4 aboard and 2 out on patrol.
  */
-export function cargoAndPatrols(aboard: number, capacity: number, away: number): string {
-  return cargoLoad(aboard + away, capacity) + (away > 0 ? ` · ${away} away` : '');
+export function cargoAndPatrols(aboard: number, capacity: number, away: number, host?: UnitType): string {
+  return cargoLoad(aboard + away, capacity, host) + (away > 0 ? ` · ${away} away` : '');
 }
 
 export function withArticle(name: string): string {

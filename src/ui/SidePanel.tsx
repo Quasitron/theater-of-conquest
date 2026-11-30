@@ -6,7 +6,7 @@ import { ActionBar } from './ActionBar';
 import { ordersText } from './actions';
 import type { ActionId } from './keys';
 import { UNIT_GLYPH } from './colors';
-import { cargoAndPatrols, cargoLoad, cargoSummary, cityIsCoastal, groundUnder, locationText, patrolsFrom } from './labels';
+import { airbaseCounts, cargoAndPatrols, cargoLoad, cargoSummary, cityIsCoastal, groundUnder, locationText, patrolsFrom } from './labels';
 import { HealthBar, StatBar } from './UnitInfo';
 import { blur } from './blur';
 import { UNIT_ICONS } from './unitIcons';
@@ -84,6 +84,10 @@ function UnitDetails({ u, view, onAction, onSelectUnit, myColor }: {
   // Everything standing on this square (not counting cargo): yours, then teammates' units in the open.
   const mine = u.carriedBy === null ? view.myUnits.filter((o) => o.x === u.x && o.y === u.y && o.carriedBy === null).sort((a, b) => a.id - b.id) : [];
   const mates = u.carriedBy === null ? view.allyUnits.filter((o) => o.x === u.x && o.y === u.y) : [];
+  // On an Airbase square the aircraft are listed by name, and the base itself is not counted among the units.
+  const field = airbaseCounts(view, u.x, u.y);
+  const listCargo = u.type !== 'airbase';
+  const onSquare = mine.filter((o) => o.type !== 'airbase').length + mates.length;
   return (
     <div>
       <div class="unit-head">
@@ -96,8 +100,8 @@ function UnitDetails({ u, view, onAction, onSelectUnit, myColor }: {
       <HealthBar u={u} />
       <StatBar label="Moves" value={u.movesLeft} max={st.move} kind="moves" />
       {u.fuel !== null && st.range !== null && <StatBar label="Fuel" value={u.fuel} max={st.range} kind="fuel" low={u.fuel <= Math.ceil(st.range / 4)} />}
-      {st.carries.length > 0 && cargo.length === 0 && away.length === 0 && <p>{cargoLoad(0, cargoCapacity(u))}</p>}
-      {(cargo.length > 0 || away.length > 0) && (
+      {listCargo && st.carries.length > 0 && cargo.length === 0 && away.length === 0 && <p>{cargoLoad(0, cargoCapacity(u))}</p>}
+      {listCargo && (cargo.length > 0 || away.length > 0) && (
         <div>
           <button class="linklike" aria-expanded={open} title={cargoSummary(cargo)} onClick={(e) => { blur(e); setOpen(!open); }}>
             {cargoAndPatrols(cargoUsed(cargo), cargoCapacity(u), away.length)}
@@ -114,9 +118,23 @@ function UnitDetails({ u, view, onAction, onSelectUnit, myColor }: {
           )}
         </div>
       )}
+      {field && (
+        <div class="square-units">
+          <h4>{cargoLoad(field.planes.length, cargoCapacity(field.base), 'airbase')}</h4>
+          <ul class="cargo-list">
+            {field.planes.map((c) => (
+              <li key={c.id}>
+                <button class={c.id === u.id ? 'current' : ''} aria-current={c.id === u.id} onClick={(e) => { blur(e); onSelectUnit(c.id); }}>
+                  {unitDisplayName(c)} · {ordersText(view, c)} ({c.movesLeft})
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {mine.length + mates.length > 1 && (
         <div class="square-units">
-          <h4>On this square ({mine.length + mates.length})</h4>
+          <h4>On this square ({onSquare})</h4>
           <ul class="cargo-list">
             {mine.map((o) => (
               <li key={o.id}>

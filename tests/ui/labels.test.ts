@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { buildTime } from '../../src/engine';
 import {
-  badgeMode, cargoLoad, cargoSummary, cityLabelVisible, cityStackTop, groundUnder, locationText, healthText, inProductionCount, pathLabel, pluralUnit, titleCase,
+  airbaseCounts, badgeMode, cargoLoad, cargoSummary, cityLabelVisible, cityStackTop, groundUnder, locationText, healthText, inProductionCount, pathLabel, pluralUnit, titleCase,
   statusLine, turnsToComplete, withArticle,
 } from '../../src/ui/labels';
 import { cargoAndPatrols, patrolsFrom } from '../../src/ui/labels';
@@ -14,6 +14,17 @@ describe('titleCase', () => {
     expect(titleCase('no known path')).toBe('No Known Path');
     expect(titleCase('Attack (62%)')).toBe('Attack (62%)');
     expect(titleCase('infiltrate · this turn')).toBe('Infiltrate · This Turn');
+  });
+});
+
+describe('airbaseCounts', () => {
+  it('counts the units sharing the square without the base, and the aircraft parked on it', () => {
+    const unit = (id: number, type: string, carriedBy: number | null = null) => ({ id, type, x: 1, y: 0, carriedBy });
+    const view = { myUnits: [unit(1, 'airbase'), unit(2, 'army'), unit(3, 'airCargo', 1), unit(4, 'fighter', 1), unit(5, 'army', 3)], allyUnits: [] } as unknown as Parameters<typeof airbaseCounts>[0];
+    const c = airbaseCounts(view, 1, 0)!;
+    expect([c.troops, c.planes.map((p) => p.id)]).toEqual([1, [3, 4]]);
+    expect(airbaseCounts(view, 0, 0)).toBeNull();
+    expect(cargoLoad(c.planes.length, 8, 'airbase')).toBe('Aircraft: 2/8');
   });
 });
 

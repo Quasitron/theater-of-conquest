@@ -164,9 +164,9 @@ describe('Air Transport ferry routes', () => {
     expect(at(s, armor2).carriedBy).toBeNull();
     expect([army1, army2, army3].filter((a) => at(s, a).carriedBy === p.id)).toHaveLength(2);
     expect(getPlayerView(s, 0).ferryRoutes[0].air).toBe(true);
-    s = round(s); // lands on the Airbase and puts everything on the squares around it
-    expect(at(s, armor).carriedBy).toBeNull();
-    expect(Math.max(Math.abs(at(s, armor).x - base.x), Math.abs(at(s, armor).y - base.y))).toBe(1);
+    s = round(s); // lands on the Airbase and puts everything on its square
+    for (const u of [armor, army1, army2, army3].filter((a) => at(s, a).x !== 0)) expect(at(s, u)).toMatchObject({ carriedBy: null, x: base.x, y: base.y });
+    expect(at(s, armor)).toMatchObject({ carriedBy: null, x: base.x, y: base.y });
     expect(at(s, p).orders).toMatchObject({ kind: 'goto', ferry: 'pickup' });
     s = round(round(s));
     expect(at(s, p).orders).toMatchObject({ kind: 'goto' });
@@ -201,6 +201,41 @@ describe('Air Transport ferry routes', () => {
     expect(at(s, army)).toMatchObject({ carriedBy: null, x: 0, y: 1 });
     expect(at(s, armor)).toMatchObject({ carriedBy: null, x: 0, y: 1 });
     expect(getPlayerView(s, 0).ferryRoutes[0].pickup.name).toBe('Airbase 6,1');
+  });
+
+  it('drops beside the Airbase only what its square cannot hold', () => {
+    for (const [stacking, there, onSquare] of [[true, 3, 1], [true, 4, 0], [false, 0, 0]] as const) {
+      let s = game(stacking);
+      const base = addUnit(s, 'airbase', 0, 7, 1);
+      for (let i = 0; i < there; i++) addUnit(s, 'army', 0, 7, 1);
+      const p = addUnit(s, 'airCargo', 0, 0, 1);
+      const riders = (stacking ? [1, 2] : [1]).map(() => addUnit(s, 'army', 0, 0, 1));
+      s = run(s, { type: 'setFerry', player: 0, unitId: p.id, ferry: { pickup: s.cities[0].id, drop: { x: 7, y: 1 } } }).s;
+      s = round(s);
+      const after = riders.map((u) => at(s, u));
+      expect(after.every((u) => u.carriedBy === null)).toBe(true);
+      expect(after.filter((u) => u.x === base.x && u.y === base.y)).toHaveLength(onSquare);
+      expect(after.every((u) => Math.max(Math.abs(u.x - base.x), Math.abs(u.y - base.y)) <= 1)).toBe(true);
+    }
+  });
+
+  it('picks up the units standing on the Airbase square itself', () => {
+    let s = game(true);
+    const base = addUnit(s, 'airbase', 0, 6, 1);
+    const p = addUnit(s, 'airCargo', 0, 6, 1, { carriedBy: base.id });
+    const armies = [1, 2, 3, 4].map(() => addUnit(s, 'army', 0, 6, 1, { orders: { kind: 'sentry' } }));
+    s = run(s, { type: 'setFerry', player: 0, unitId: p.id, ferry: { pickup: airbasePickup(base.id), drop: { x: 0, y: 1 }, waitFull: true } }).s;
+    expect(armies.filter((a) => at(s, a).carriedBy === p.id)).toHaveLength(4);
+    s = round(s);
+    expect(at(s, armies[0])).toMatchObject({ carriedBy: null, x: 0, y: 1 });
+  });
+
+  it('loads a unit on the Airbase square with Load', () => {
+    const s = game(true);
+    const base = addUnit(s, 'airbase', 0, 5, 1);
+    const p = addUnit(s, 'airCargo', 0, 5, 1, { carriedBy: base.id });
+    const army = addUnit(s, 'army', 0, 5, 1);
+    expect(at(run(s, { type: 'load', player: 0, transportId: p.id, unitIds: [army.id] }).s, army).carriedBy).toBe(p.id);
   });
 
   it('comes back to an Airbase pickup and carries on, trip after trip', () => {
