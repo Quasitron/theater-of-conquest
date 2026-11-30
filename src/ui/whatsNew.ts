@@ -16,6 +16,13 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: 'airbase-routes',
+    version: '0.9.170',
+    date: '2026-11-30',
+    title: 'Airbase routes',
+    text: ['An Airbase can now send arriving units on by itself: open Airbase routes in its panel and pick unit types and a destination, a city or another of your Airbases.', 'Units that walk in, land there or are set down by an air route follow it.'],
+  },
+  {
     id: 'airbase-square',
     version: '0.9.169',
     date: '2026-11-30',

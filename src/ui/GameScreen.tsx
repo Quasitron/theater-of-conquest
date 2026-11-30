@@ -8,7 +8,7 @@ import {
   type Dir, type MapLike, type Orders, type PlayerView, type Pos, type Unit, type UnitType,
 } from '../engine';
 import type { SaveStore } from '../storage';
-import { airbaseUnder, availableActions, escortable, friendlyCities, loadCandidates, planeOnGround } from './actions';
+import { airbaseUnder, availableActions, escortable, friendlyCities, loadCandidates, planeOnGround, routeDestinations } from './actions';
 import { FerryDialog, emptyFerryDraft, type FerryDraft } from './FerryDialog';
 import { autoFit, centerOn, clampCamera, exploredBox, keepInViewWrap, pan, type Camera } from './camera';
 import { CityScreen } from './CityScreen';
@@ -215,6 +215,8 @@ export function GameScreen({ session, onQuit }: Props) {
   const [cityOpen, setCityOpen] = useState<number | null>(null);
   /** The city dialog opens on its Production list (a prompt to choose) instead of the city's info (a plain click). */
   const [cityProduction, setCityProduction] = useState(false);
+  /** The Airbase (unit id) whose route screen is open. */
+  const [baseOpen, setBaseOpen] = useState<number | null>(null);
   const [reports, setReports] = useState<ProductionReportItem[]>([]);
   const [reportIdx, setReportIdx] = useState(0);
   // Set when Prod. was pressed on a production report: closing the production dialog then moves on to the next report.
@@ -285,13 +287,14 @@ export function GameScreen({ session, onQuit }: Props) {
   const openCityObj = playing && cityOpen !== null ? view.myCities.find((c) => c.id === cityOpen) ?? null : null;
   const report = playing && !openCityObj ? reports[reportIdx] ?? null : null;
   const reportCity = report ? view.myCities.find((c) => c.id === report.cityId) ?? null : null;
-  const dialogOpen = openCityObj !== null || reportCity !== null || unitsOpen || reportTab !== null || soundOpen || manualOpen || quitAsk || replay !== null;
+  const openBaseObj = playing && baseOpen !== null ? view.myUnits.find((u) => u.id === baseOpen && u.type === 'airbase') ?? null : null;
+  const dialogOpen = openCityObj !== null || openBaseObj !== null || reportCity !== null || unitsOpen || reportTab !== null || soundOpen || manualOpen || quitAsk || replay !== null;
   // The next spy story shows once nothing else is open, with the newspaper sound.
   const newsShown = news.length > 0 && eliminated.length === 0 && !dialogOpen;
   const newsKey = newsShown ? `:` : '';
   useEffect(() => { if (newsKey) play('news'); }, [newsKey]);
   // A dialog error belongs to one dialog: clear it whenever a dialog opens, changes or closes.
-  const dialogKey = `${openCityObj?.id ?? ''}:${report?.unitId ?? ''}`;
+  const dialogKey = `${openCityObj?.id ?? ''}:${openBaseObj?.id ?? ''}:${report?.unitId ?? ''}`;
   useEffect(() => setDialogError(null), [dialogKey]);
 
   // Re-fit (auto-fit on) or re-clamp (off) the camera when the map canvas changes size, once per frame.
@@ -368,7 +371,7 @@ export function GameScreen({ session, onQuit }: Props) {
 
   // Path preview under the pointer; held back right after an order was given on that square.
   const preview = useMemo(() => {
-    if (!selectedUnit || !hover || !playing || attack || target === 'unloadTo') return null;
+    if (!selectedUnit || selectedUnit.type === 'airbase' || !hover || !playing || attack || target === 'unloadTo') return null;
     if (hover.x === selectedUnit.x && hover.y === selectedUnit.y) return null;
     if (samePos(frozen, hover)) return null;
     if (samePos(noPath, hover)) return { path: null, ok: false, label: 'no known path' };
@@ -409,8 +412,9 @@ export function GameScreen({ session, onQuit }: Props) {
   // The Routes view: one arrow per city route, from the city to its destination city.
   const cityRoutes = useMemo(() => {
     if (!routesMap) return undefined;
-    return view.myCities.flatMap((c) => (c.routes ?? []).flatMap((r) => {
-      const dest = friendlyCities(view).find((d) => d.id === r.destId);
+    const sources = [...view.myCities, ...view.myUnits.filter((u) => u.type === 'airbase').map((u) => ({ id: -u.id - 1, x: u.x, y: u.y, routes: u.routes }))];
+    return sources.flatMap((c) => (c.routes ?? []).flatMap((r) => {
+      const dest = routeDestinations(view, c.id).find((d) => d.id === r.destId);
       return dest ? [{ from: { x: c.x, y: c.y }, to: { x: dest.x, y: dest.y }, types: r.types }] : [];
     }));
   }, [routesMap, view]);
@@ -615,6 +619,7 @@ export function GameScreen({ session, onQuit }: Props) {
     setFrozen(null);
     setNoPath(null);
     setCityOpen(null);
+    setBaseOpen(null);
     reportProd.current = false;
     setUnitsOpen(false);
     setReportTab(null);
@@ -1438,15 +1443,17 @@ export function GameScreen({ session, onQuit }: Props) {
       const landDir = dirTo(view, selectedUnit, p);
       if (landDir !== null && offerLanding(landDir)) return;
     }
+    // An Airbase never moves, so with one selected a click elsewhere selects, as with nothing selected.
+    const orderer = selectedUnit && selectedUnit.type !== 'airbase' ? selectedUnit : null;
     if (selectedUnit && targets.some((t) => t.x === p.x && t.y === p.y)) {
       const dir = dirTo(view, selectedUnit, p);
       if (dir !== null) return moveSelected(dir);
     }
     // Your own city opens its screen when nothing is selected, or when the selected unit stands in it.
     const own = view.myCities.find((c) => c.x === p.x && c.y === p.y);
-    if (own && (!selectedUnit || (selectedUnit.x === own.x && selectedUnit.y === own.y))) {
+    if (own && (!orderer || (orderer.x === own.x && orderer.y === own.y))) {
       // With nothing selected the city is selected too, so the side panel shows its picture, strength and garrison.
-      if (!selectedUnit) setSelection({ kind: 'city', id: own.id });
+      if (!orderer) setSelection({ kind: 'city', id: own.id });
       return openCity(own.id);
     }
     const city = view.knownCities.find((c) => c.x === p.x && c.y === p.y);
@@ -1454,25 +1461,25 @@ export function GameScreen({ session, onQuit }: Props) {
     if (city && city.owner !== view.me) {
       const inside = view.myUnits.filter((u) => u.x === p.x && u.y === p.y && u.carriedBy === null).sort((a, b) => a.id - b.id);
       const at = selectedUnit ? inside.findIndex((u) => u.id === selectedUnit.id) : -1;
-      if (inside.length > 0 && (!selectedUnit || at >= 0)) {
+      if (inside.length > 0 && (!orderer || at >= 0)) {
         if (at + 1 < inside.length) return setSelection({ kind: 'unit', id: inside[at + 1].id });
         return setSelection({ kind: 'city', id: city.id });
       }
     }
-    if (city && !selectedUnit) return setSelection({ kind: 'city', id: city.id });
-    if (city && selectedUnit) {
+    if (city && !orderer) return setSelection({ kind: 'city', id: city.id });
+    if (city && orderer) {
       // A city click with a unit selected is an order: go into an own city, or move up to a hostile one.
-      if (city.owner === view.me || (city.owner !== null && view.allies.includes(city.owner))) return giveRoute(selectedUnit, { kind: 'goto', target: p }, p);
-      if (dirTo(view, selectedUnit, p) !== null) {
+      if (city.owner === view.me || (city.owner !== null && view.allies.includes(city.owner))) return giveRoute(orderer, { kind: 'goto', target: p }, p);
+      if (dirTo(view, orderer, p) !== null) {
         setMessage('That unit cannot attack this city now.');
         return;
       }
-      const approach = approachSquare(view, selectedUnit, p);
+      const approach = approachSquare(view, orderer, p);
       if (approach === null) {
         setNoPath(p);
         return;
       }
-      return giveRoute(selectedUnit, { kind: 'goto', target: approach }, p);
+      return giveRoute(orderer, { kind: 'goto', target: approach }, p);
     }
     // Stacking rule: clicking a square with several of your units selects them one after another.
     const stack = view.myUnits.filter((u) => u.x === p.x && u.y === p.y && u.carriedBy === null).sort((a, b) => a.id - b.id);
@@ -1480,26 +1487,26 @@ export function GameScreen({ session, onQuit }: Props) {
     const unit = stackAt >= 0 && stack.length > 1 ? stack[(stackAt + 1) % stack.length] : stack[0];
     // A host with room for the selected unit (a carrier for a fighter, a transport for an army) is a boarding
     // order, not a selection. Press Esc first to select the host itself.
-    if (unit && selectedUnit && stackAt < 0 && explored && stack.some((h) => h.id !== selectedUnit.id && h.type !== 'airCargo'
-      && hostHasRoom(h, view.myUnits.filter((c) => c.carriedBy === h.id), selectedUnit.type))) {
-      return giveRoute(selectedUnit, { kind: 'goto', target: p }, p);
+    if (unit && orderer && stackAt < 0 && explored && stack.some((h) => h.id !== orderer.id && h.type !== 'airCargo'
+      && hostHasRoom(h, view.myUnits.filter((c) => c.carriedBy === h.id), orderer.type))) {
+      return giveRoute(orderer, { kind: 'goto', target: p }, p);
     }
     // Stacking rule: with a unit selected that is not part of this stack, a click on the square is an order to join it
     // (when there is room; a full stack just selects as before).
-    if (unit && selectedUnit && stackAt < 0 && explored && view.rules.stacking
-      && UNIT_STATS[selectedUnit.type].domain !== 'air' && view.terrain[p.y * view.width + p.x] !== 'city'
+    if (unit && orderer && stackAt < 0 && explored && view.rules.stacking
+      && UNIT_STATS[orderer.type].domain !== 'air' && view.terrain[p.y * view.width + p.x] !== 'city'
       && !stack.some((u) => UNIT_STATS[u.type].domain === 'air')) {
-      const limit = stackLimitOf(UNIT_STATS[selectedUnit.type].domain);
+      const limit = stackLimitOf(UNIT_STATS[orderer.type].domain);
       const total = stackCountOf([...stack, ...view.allyUnits.filter((a) => a.x === p.x && a.y === p.y)]);
-      if (total < limit) return giveRoute(selectedUnit, { kind: 'goto', target: p }, p);
+      if (total < limit) return giveRoute(orderer, { kind: 'goto', target: p }, p);
     }
     if (unit) return setSelection({ kind: 'unit', id: unit.id });
     // An enemy unit seen here: say what it is (with nothing selected the panel shows it; otherwise the click is still an order).
     const foe = view.enemies.filter((e) => e.x === p.x && e.y === p.y)
       .sort((a, b) => Number(b.visibleNow) - Number(a.visibleNow) || b.turnSeen - a.turnSeen)[0];
-    if (foe && !selectedUnit) return setSelection({ kind: 'enemy', id: foe.markerId });
+    if (foe && !orderer) return setSelection({ kind: 'enemy', id: foe.markerId });
     if (foe) setMessage(`${UNIT_STATS[foe.type].name} of ${view.players[foe.owner].name}${foe.visibleNow ? '' : ' (last seen)'}`);
-    if (selectedUnit && explored) return giveRoute(selectedUnit, { kind: 'goto', target: p }, p);
+    if (orderer && explored) return giveRoute(orderer, { kind: 'goto', target: p }, p);
     setSelection(null);
   };
 
@@ -1651,13 +1658,23 @@ export function GameScreen({ session, onQuit }: Props) {
     flashTimer.current = window.setTimeout(() => setFlash(null), 3000);
   };
   // Stable handlers so the memoised side panel is not re-rendered by hover or camera changes.
-  const latest = useRef({ doAction, act, openCity, select: (id: number) => setSelection({ kind: 'unit', id }) });
-  latest.current = { doAction, act, openCity, select: (id: number) => setSelection({ kind: 'unit', id }) };
+  const openBase = (id: number) => {
+    setMessage(null);
+    setDialogError(null);
+    setInfoId(null);
+    setMenu(null);
+    setPicker(null);
+    setTarget(null);
+    setBaseOpen(id);
+  };
+  const latest = useRef({ doAction, act, openCity, openBase, select: (id: number) => setSelection({ kind: 'unit', id }) });
+  latest.current = { doAction, act, openCity, openBase, select: (id: number) => setSelection({ kind: 'unit', id }) };
   const stable = useMemo(() => ({
     onAction: (id: ActionId) => latest.current.doAction(id),
     onSelectUnit: (id: number) => latest.current.select(id),
     onSelectEnemy: (id: number) => setSelection({ kind: 'enemy', id }),
     onOpenCity: (id: number) => latest.current.openCity(id),
+    onBaseRoutes: (id: number) => latest.current.openBase(id),
     onProduction: (cityId: number, unitType: UnitType | null) => { latest.current.act({ type: 'setProduction', cityId, unitType }); },
   }), []);
   const groupHint = !playing || !group ? null
@@ -1816,6 +1833,7 @@ export function GameScreen({ session, onQuit }: Props) {
           onProduction={stable.onProduction}
           onAction={stable.onAction}
           onOpenCity={stable.onOpenCity}
+          onBaseRoutes={stable.onBaseRoutes}
           readyCount={ready.length}
         />
         <GameLog lines={logLines} />
@@ -1926,6 +1944,16 @@ export function GameScreen({ session, onQuit }: Props) {
             }}
           />
         </div>
+      )}
+      {openBaseObj && (
+        <CityScreen
+          key={`base${openBaseObj.id}`} view={view} airbase anchor={anchorFor(openBaseObj)} color={colors[view.me]} error={dialogError}
+          city={{ id: -openBaseObj.id - 1, name: `Airbase ${openBaseObj.x},${openBaseObj.y}`, x: openBaseObj.x, y: openBaseObj.y, owner: view.me, production: null, progress: 0, lastBuilt: null, ...(openBaseObj.routes ? { routes: openBaseObj.routes } : {}) }}
+          onPick={() => {}}
+          onRename={() => {}}
+          onSetRoutes={(routes) => act({ type: 'setRoutes', cityId: -openBaseObj.id - 1, routes }, true)}
+          onClose={() => setBaseOpen(null)}
+        />
       )}
       {openCityObj && (
         <CityScreen

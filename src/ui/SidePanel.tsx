@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import { ActionBar } from './ActionBar';
 import { ordersText } from './actions';
+import { routeSummary } from './CityScreen';
 import type { ActionId } from './keys';
 import { UNIT_GLYPH } from './colors';
 import { airbaseCounts, cargoAndPatrols, cargoLoad, cargoSummary, cityIsCoastal, groundUnder, locationText, patrolsFrom } from './labels';
@@ -65,6 +66,8 @@ interface Props {
   onProduction: (cityId: number, type: UnitType | null) => void;
   onAction: (id: ActionId) => void;
   onOpenCity: (cityId: number) => void;
+  /** Opens the route screen of your Airbase (a unit id). */
+  onBaseRoutes: (unitId: number) => void;
   /** Number of units the cycle would visit; End Turn is offered in the empty panel when it is 0. */
   readyCount: number;
   /** Your colour, for the frame round the picture. */
@@ -73,8 +76,8 @@ interface Props {
   enemyColor: string;
 }
 
-function UnitDetails({ u, view, onAction, onSelectUnit, myColor }: {
-  u: Unit; view: PlayerView; onAction: (id: ActionId) => void; onSelectUnit: (id: number) => void; myColor: string;
+function UnitDetails({ u, view, onAction, onSelectUnit, onBaseRoutes, myColor }: {
+  u: Unit; view: PlayerView; onAction: (id: ActionId) => void; onSelectUnit: (id: number) => void; onBaseRoutes: (unitId: number) => void; myColor: string;
 }) {
   const st = UNIT_STATS[u.type];
   const cargo = view.myUnits.filter((c) => c.carriedBy === u.id).sort((a, b) => a.id - b.id);
@@ -120,6 +123,8 @@ function UnitDetails({ u, view, onAction, onSelectUnit, myColor }: {
       )}
       {field && (
         <div class="square-units">
+          {(field.base.routes ?? []).map((r) => <p class="muted" key={`${r.destId}-${r.types.join()}`}>Route: {routeSummary(view, r, -field.base.id - 1)}</p>)}
+          <div class="actions"><button onClick={(e) => { blur(e); onBaseRoutes(field.base.id); }}>Airbase routes…</button></div>
           <h4>{cargoLoad(field.planes.length, cargoCapacity(field.base), 'airbase')}</h4>
           <ul class="cargo-list">
             {field.planes.map((c) => (
@@ -223,7 +228,7 @@ function EmptyPanel({ text, readyCount, onAction }: { text: string; readyCount: 
   );
 }
 
-function SidePanelView({ view, selection, onSelectUnit, onSelectEnemy, onProduction, onAction, onOpenCity, readyCount, myColor, enemyColor }: Props) {
+function SidePanelView({ view, selection, onSelectUnit, onSelectEnemy, onProduction, onAction, onOpenCity, onBaseRoutes, readyCount, myColor, enemyColor }: Props) {
   if (!selection) return <EmptyPanel text="Select a unit or city." readyCount={readyCount} onAction={onAction} />;
   if (selection.kind === 'enemy') {
     const e = view.enemies.find((x) => x.markerId === selection.id);
@@ -261,7 +266,7 @@ function SidePanelView({ view, selection, onSelectUnit, onSelectEnemy, onProduct
     if (!u) return <EmptyPanel text="That unit is gone." readyCount={readyCount} onAction={onAction} />;
     return (
       <ScrollPanel>
-        <UnitDetails key={u.id} u={u} view={view} onAction={onAction} onSelectUnit={onSelectUnit} myColor={myColor} />
+        <UnitDetails key={u.id} u={u} view={view} onAction={onAction} onSelectUnit={onSelectUnit} onBaseRoutes={onBaseRoutes} myColor={myColor} />
       </ScrollPanel>
     );
   }

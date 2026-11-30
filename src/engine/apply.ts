@@ -158,13 +158,15 @@ export function apply(state: GameState, cmd: Command, inPlace = false): ApplyRes
       break;
     }
     case 'setRoutes': {
-      const c = s.cities.find((x) => x.id === cmd.cityId);
-      if (!c) error = 'no such city';
-      else if (c.owner !== actor) error = 'not your city';
+      // A city, or (a negative id) an Airbase.
+      const base = cmd.cityId < 0 ? s.units.find((u) => u.id === -cmd.cityId - 1 && u.type === 'airbase') : undefined;
+      const c = cmd.cityId < 0 ? base : s.cities.find((x) => x.id === cmd.cityId);
+      if (!c) error = cmd.cityId < 0 ? 'no such airbase' : 'no such city';
+      else if (c.owner !== actor) error = cmd.cityId < 0 ? 'not your airbase' : 'not your city';
       else if (!Array.isArray(cmd.routes)) error = 'invalid routes';
       else if (cmd.routes.length === 0) delete c.routes;
       else {
-        error = validateRoutes(s, actor, c, cmd.routes);
+        error = validateRoutes(s, actor, { id: cmd.cityId, x: c.x, y: c.y }, cmd.routes);
         if (!error) {
           c.routes = cmd.routes.map(({ destId, types, blockWait, arrival }) => ({ destId, types: [...types], blockWait, arrival, by: actor }));
         }

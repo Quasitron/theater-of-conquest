@@ -71,6 +71,7 @@ function inFriendlyCity(s: GameState, u: Unit): boolean {
 export function validateOrders(s: GameState, u: Unit, o: Orders): string | null {
   const air = UNIT_STATS[u.type].domain === 'air';
   if (typeof o !== 'object' || o === null) return 'unknown orders';
+  if (u.type === 'airbase' && o.kind !== 'sentry') return 'an airbase cannot move';
   switch (o.kind) {
     case 'sentry':
       if (air && !isAtRefuelPoint(s, u)) return 'aircraft can only sentry in a city or on a carrier';
@@ -98,9 +99,8 @@ export function validateOrders(s: GameState, u: Unit, o: Orders): string | null 
         return way.steps + chebyshev(s, way.pos, home) > (u.fuel ?? 0) ? 'out of range' : null;
       }
       // A ship or APC may set out for a drop square that our own side fills: it waits beside it for room.
-      const dropRun = o.ferry === 'drop' && !air;
-      if (dropRun && enemyOnSquare(s, u.owner, o.target)) return 'an enemy is on the drop square';
-      const path = findPath(dropRun && ownBlocks(s, u, o.target) ? openSquare(map, o.target) : map, u, o.target);
+      if (o.ferry === 'drop' && !air && enemyOnSquare(s, u.owner, o.target)) return 'an enemy is on the drop square';
+      const path = findPath(mayQueue(s, u, o) && ownBlocks(s, u, o.target) ? openSquare(map, o.target) : map, u, o.target);
       if (path === null) return 'no known path';
       if (air && !aircraftCanReach(map, path.length, u.fuel ?? 0, o.target, u.type)) return 'out of range';
       return null;
@@ -246,6 +246,12 @@ function ownBlocks(s: GameState, u: Unit, p: Pos): boolean {
   return !here.some((h) => h.owner === u.owner && hasRoomFor(s, h, u.type)) && !canJoinStack(s, u, p);
 }
 
+/** Whether go-to orders may wait beside a full destination: a ferry's drop run, or a route to an Airbase (not for aircraft). */
+function mayQueue(s: GameState, u: Unit, o: Extract<Orders, { kind: 'goto' }>): boolean {
+  if (UNIT_STATS[u.type].domain === 'air') return false;
+  return o.ferry === 'drop' || (o.routeCity !== undefined && o.routeCity < 0 && s.rules.stacking);
+}
+
 /** The path map with square p taken as free, whoever of ours stands on it. */
 function openSquare(m: PathMap, p: Pos): PathMap {
   const i = p.y * m.width + p.x;
@@ -333,6 +339,7 @@ export function executeOrders(
     if (u.carriedBy !== null) {
       // Boarding already settled the unit's orders: armies sleep, fighters wait for new orders.
       events.push({ type: 'ordersEnded', unitId: u.id, owner: u.owner, reason: 'arrived' });
+      pickUpRoute(s, u); // an aircraft landing on an Airbase may be sent on
       return;
     }
     const arrival = u.orders?.kind === 'goto' ? u.orders.arrival : undefined;
@@ -369,8 +376,8 @@ export function executeOrders(
       o.target = o.ferry === 'pickup' ? { x: pick.x, y: pick.y } : { x: route.drop.x, y: route.drop.y };
     }
     if (o.kind === 'goto' && o.routeCity !== undefined) {
-      const dest = s.cities.find((c) => c.id === o.routeCity);
-      if (!dest || !areFriendly(s, dest.owner, u.owner)) return endOrders(u, 'destinationLost', events);
+      const dest = ferryPickupPlace(s, o.routeCity);
+      if (!dest || !(o.routeCity < 0 ? dest.owner === u.owner : areFriendly(s, dest.owner, u.owner))) return endOrders(u, 'destinationLost', events);
     }
     // A hunter already beside its quarry asks for orders before it wanders off elsewhere.
     if (o.kind === 'hunt' && u.carriedBy === null && s.units.some((e) => !areFriendly(s, e.owner, u.owner)
@@ -447,12 +454,13 @@ export function executeOrders(
         continue;
       }
     }
-    // A ferry carrier bound for its drop square (not an Air Transport): an enemy there stops it; our own units there make it wait.
-    const dropRun = o.kind === 'goto' && o.ferry === 'drop' && UNIT_STATS[u.type].domain !== 'air';
-    const held = dropRun && enemyOnSquare(s, u.owner, target);
-    const queued = dropRun && !held && ownBlocks(s, u, target);
+    // A ferry carrier bound for its drop square, or a unit routed to an Airbase (not aircraft): our own units filling the
+    // square make it wait beside it; an enemy there stops a ferry.
+    const mayWait = o.kind === 'goto' && mayQueue(s, u, o);
+    const held = mayWait && enemyOnSquare(s, u.owner, target);
+    const queued = mayWait && !held && ownBlocks(s, u, target);
     const path = findPath(queued ? openSquare(map, target) : map, u, target);
-    if (path === null || path.length === 0) return held ? endOrders(u, 'dropHeld', events) : blocked();
+    if (path === null || path.length === 0) return held && o.kind === 'goto' && o.ferry ? endOrders(u, 'dropHeld', events) : blocked();
     if (u.fuel !== null && o.kind === 'goto' && !drop && !aircraftCanReach(map, path.length, u.fuel, target, u.type)) {
       return endOrders(u, 'lowFuel', events);
     }
@@ -504,7 +512,9 @@ export function executeOrders(
     if (dir === null || moveUnit(s, rng, u, dir, events) !== null) return blocked();
     if (!s.units.includes(u)) return;
     // Boarding (an Airbase or carrier) cleared its orders: a patrol keeps flying, and a ferry flight carries on with its route.
-    if ((o.kind === 'patrol' || (o.kind === 'goto' && o.ferry)) && u.carriedBy !== null) u.orders = o;
+    // A routed aircraft passing over a base on its way flies on too.
+    const passing = o.kind === 'goto' && o.routeCity !== undefined && (u.x !== o.target.x || u.y !== o.target.y);
+    if ((o.kind === 'patrol' || (o.kind === 'goto' && o.ferry) || passing) && u.carriedBy !== null && UNIT_STATS[u.type].domain === 'air') u.orders = o;
     u.blockedTurns = 0;
     updateFog(s, u.owner);
     if (drop) {

@@ -7,6 +7,7 @@ import { airbaseUnder, canJoinStack, cargoOf, cityAt, topLevelUnitsAt } from './
 import { inFriendlyCity, unloadCargo } from './cargo';
 import { findPath, pathMapFromState, type PathMap } from './path';
 import { giveOrders } from './orders';
+import { pickUpRoute } from './routes';
 import { leavePlaneError } from './movement';
 
 /** An air route that picks up at an Airbase writes it as -(unit id) - 1, so that it cannot be mistaken for a city id. */
@@ -196,6 +197,8 @@ export function disembark(s: GameState, t: Unit, events: GameEvent[]): boolean {
     landed.push(c.id);
   }
   if (landed.length > 0) events.push({ type: 'cargoUnloaded', transportId: t.id, owner: t.owner, unitIds: landed });
+  // Units set down on the Airbase itself take its route, if it has one for them.
+  if (onBase) for (const c of cargo) if (landed.includes(c.id)) pickUpRoute(s, c);
   return cargoOf(s, t).length === 0;
 }
 
