@@ -977,6 +977,12 @@ export function GameScreen({ session, onQuit }: Props) {
     const cargoType = aboard.find((c) => ids === null || ids.includes(c.id))?.type ?? 'army';
     if (UNIT_STATS[carrier.type].carries.includes('army')) {
       const kind = pluralUnit(cargoType, r.landed);
+      if (r.landed === 0) {
+        // Say why nothing got out: a unit that has used its move this turn cannot step out until the next one.
+        const spent = aboard.some((c) => (ids === null || ids.includes(c.id)) && c.movesLeft <= 0);
+        setMessage(`${unitDisplayName(carrier)} landed nothing: ${spent ? 'the units aboard have no moves left this turn (they can get out next turn)' : 'there is no free square beside it to put them on'}.`);
+        return;
+      }
       setMessage(`${unitDisplayName(carrier)} landed ${r.landed} ${kind}${r.aboard > 0 ? `; ${r.aboard} still aboard` : ''}.`);
     } else {
       // Aircraft do not land anywhere: a carrier's cargo is just woken.
