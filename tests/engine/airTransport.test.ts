@@ -90,6 +90,20 @@ describe('Air Transport', () => {
     expect(at(r.s, armor).carriedBy).toBeNull();
   });
 
+  it('takes an Armor first on a Go-to to an Airbase, but not on a Go-to to open ground', () => {
+    const s = game();
+    addUnit(s, 'airbase', 0, 8, 1);
+    const p = addUnit(s, 'airCargo', 0, 0, 1);
+    const army = addUnit(s, 'army', 0, 0, 1);
+    const armor = addUnit(s, 'armor', 0, 0, 1);
+    const r = run(s, { type: 'setOrders', player: 0, unitId: p.id, orders: { kind: 'goto', target: { x: 8, y: 1 } } });
+    expect(at(r.s, armor).carriedBy).toBe(p.id);
+    expect(at(r.s, army).carriedBy).toBe(p.id);
+    const t = run(s, { type: 'setOrders', player: 0, unitId: p.id, orders: { kind: 'goto', target: { x: 9, y: 2 } } });
+    expect(at(t.s, armor).carriedBy).toBeNull();
+    expect(at(t.s, army).carriedBy).toBe(p.id);
+  });
+
   it('cannot be boarded in the open', () => {
     const s = game();
     const p = flying(s, 3, 1);

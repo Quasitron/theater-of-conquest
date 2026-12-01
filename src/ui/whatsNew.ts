@@ -16,6 +16,13 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: 'air-transport-armor-goto',
+    version: '0.9.171',
+    date: '2026-12-01',
+    title: 'Air Transports take Armor on a Go-to',
+    text: ['An Air Transport sent to a city or one of your Airbases now takes a waiting Armor first, then Armies and Spies, the same as on an air route.'],
+  },
+  {
     id: 'airbase-routes',
     version: '0.9.170',
     date: '2026-11-30',

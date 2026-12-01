@@ -75,4 +75,5 @@ units rule on, older games replay differently; older saves load from their saved
 // 50: an Air Transport at an Airbase also loads the units on the base's own square, not only those beside it, and
 // an air route drops its units onto the Airbase square while there is room there.
 // 51: Airbase routes: units arriving at an Airbase are sent on to a city or another own Airbase.
-export const RULES_VERSION = 51;
+// 52: An Air Transport sent by Go-to to a city or own Airbase takes an Armor first.
+export const RULES_VERSION = 52;
