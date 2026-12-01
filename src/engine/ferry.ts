@@ -55,6 +55,7 @@ function waitingUnits(s: GameState, u: Unit, from: Pos, base: boolean, armor: bo
     (a) =>
       canCarry(u.type, a.type) &&
       a.carriedBy === null &&
+      a.movesLeft > 0 && // a unit that has used its move waits for the next turn, so whatever is aboard can always get out
       a.owner === u.owner &&
       (base
         ? chebyshev(s, a, from) <= 1 && !cityAt(s, a.x, a.y) && (a.orders === null || a.orders.kind === 'sentry')

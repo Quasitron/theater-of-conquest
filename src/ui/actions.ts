@@ -36,8 +36,8 @@ export function loadCandidates(view: PlayerView, t: Unit): Unit[] {
   const base = t.type === 'airCargo' && airbaseUnder(view, t) !== undefined;
   // Only units that still fit: a full transport has nothing to pick (so Load is not offered).
   return view.myUnits
-    .filter((u) => u.id !== t.id && u.carriedBy === null && hostHasRoom(t, aboard, u.type) && (base
-      ? u.movesLeft > 0 && !inOwnCity(view, u) && chebyshev(view as unknown as MapLike, u, t) <= 1
+    .filter((u) => u.id !== t.id && u.carriedBy === null && u.movesLeft > 0 && hostHasRoom(t, aboard, u.type) && (base
+      ? !inOwnCity(view, u) && chebyshev(view as unknown as MapLike, u, t) <= 1
       : u.x === t.x && u.y === t.y))
     .sort((a, b) => a.id - b.id);
 }

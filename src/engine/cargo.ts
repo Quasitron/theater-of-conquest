@@ -38,7 +38,7 @@ export function loadUnits(s: GameState, t: Unit, unitIds: number[]): string | nu
     if (!u || u.owner !== t.owner) return 'not your unit';
     const near = atBase ? chebyshev(s, u, t) <= 1 : u.x === t.x && u.y === t.y;
     if (u.carriedBy !== null || !near || !canCarry(t.type, u.type)) return 'unit cannot board here';
-    if (atBase && u.movesLeft <= 0) return 'that unit has no moves left';
+    if (u.movesLeft <= 0) return 'that unit has no moves left';
     boarding.push(u);
   }
   if (cargoUsed(boarding) > cargoRoom(s, t)) return 'not enough room';
@@ -57,7 +57,6 @@ export function loadUnits(s: GameState, t: Unit, unitIds: number[]): string | nu
   }
   for (const u of boarding) {
     if (atBase) {
-      u.movesLeft = 0;
       u.x = t.x;
       u.y = t.y;
     }
