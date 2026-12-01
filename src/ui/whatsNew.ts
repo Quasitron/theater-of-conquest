@@ -16,6 +16,13 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: 'board-needs-a-move',
+    version: '0.9.172',
+    date: '2026-12-01',
+    title: 'Boarding needs a move',
+    text: ['A unit needs a move left to board a ship, APC, Air Transport or carrier, by Load or when the carrier leaves. One that has already moved waits for the next turn.', 'Boarding at an Airbase no longer uses the unit\'s move, so whatever is aboard can always get out.'],
+  },
+  {
     id: 'air-transport-armor-goto',
     version: '0.9.171',
     date: '2026-12-01',

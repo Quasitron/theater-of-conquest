@@ -120,7 +120,31 @@ describe('Air Transport', () => {
     const far = addUnit(s, 'army', 0, 8, 1);
     expect(refused(s, { type: 'load', player: 0, transportId: p.id, unitIds: [far.id] })).toMatch(/cannot board/);
     const r = run(s, { type: 'load', player: 0, transportId: p.id, unitIds: [armor.id] });
-    expect(at(r.s, armor)).toMatchObject({ carriedBy: p.id, x: 5, y: 1, movesLeft: 0 });
+    expect(at(r.s, armor)).toMatchObject({ carriedBy: p.id, x: 5, y: 1 });
+    expect(at(r.s, armor).movesLeft).toBeGreaterThan(0); // still able to get out
+  });
+
+  it('boards only units that still have a move, so the cargo can always get out', () => {
+    const s = game();
+    const p = addUnit(s, 'airCargo', 0, 0, 1);
+    const spent = addUnit(s, 'army', 0, 0, 1, { movesLeft: 0 });
+    const fresh = addUnit(s, 'army', 0, 0, 1);
+    expect(refused(s, { type: 'load', player: 0, transportId: p.id, unitIds: [spent.id] })).toMatch(/no moves left/);
+    const r = run(s, { type: 'move', player: 0, unitId: p.id, dir: east });
+    expect(at(r.s, fresh).carriedBy).toBe(p.id);
+    expect(at(r.s, spent).carriedBy).toBeNull();
+  });
+
+  it('a ship leaving port takes only the armies that still have a move', () => {
+    const row = '.'.repeat(6);
+    const s = makeGame(['#.....', '*....*', row, row], { starts: [0, 1], rules: { advancedUnits: true } });
+    for (const c of s.cities) c.production = null;
+    const ship = addUnit(s, 'transport', 0, 0, 1);
+    const spent = addUnit(s, 'army', 0, 0, 1, { movesLeft: 0 });
+    const fresh = addUnit(s, 'army', 0, 0, 1);
+    expect(refused(s, { type: 'load', player: 0, transportId: ship.id, unitIds: [spent.id] })).toMatch(/no moves left/);
+    const r = run(s, { type: 'load', player: 0, transportId: ship.id, unitIds: [fresh.id] });
+    expect(at(r.s, fresh).carriedBy).toBe(ship.id);
   });
 
   it('airdrops an Army beside it, which is then done for the turn', () => {
