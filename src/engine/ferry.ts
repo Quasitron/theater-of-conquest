@@ -81,7 +81,9 @@ export function boardOnDeparture(s: GameState, u: Unit, from: Pos, to: Pos, leav
   if (UNIT_STATS[u.type].carries.length === 0) return;
   const leg = u.orders?.kind === 'goto' ? u.orders.ferry : undefined;
   if (u.ferry !== undefined && leg === 'pickup') return;
-  const armor = leg === 'drop' && takesArmor(s, u);
+  // Armor goes along on a route that ends at a city or Airbase, and on a plain Go-to to one.
+  const goingToBase = u.orders?.kind === 'goto' && leg === undefined && u.type === 'airCargo' && dropIsBase(s, u.owner, u.orders.target);
+  const armor = (leg === 'drop' && takesArmor(s, u)) || goingToBase;
   let waiting: Unit[] = [];
   if (leaving && areFriendly(s, leaving.owner, u.owner)) waiting = waitingUnits(s, u, from, false, armor);
   else if (base && u.type === 'airCargo' && leg === 'drop' && ferryRouteOf(s, u)?.pickup === airbasePickup(base.id)) waiting = waitingUnits(s, u, from, true, armor);
