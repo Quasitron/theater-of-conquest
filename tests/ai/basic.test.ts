@@ -32,7 +32,7 @@ describe('AI production', () => {
     const s = game(['..*##*..']);
     const port0 = portCity(view(s))!;
     expect(wantedProduction(view(s), port0, port0)).toBe('army');
-    addUnit(s, 'army', 1, port0.x, port0.y, { orders: { kind: 'sentry' } });
+    addUnit(s, 'army', 1, port0.x, port0.y, { orders: { kind: 'pickup' } });
     const v = view(s);
     const port = portCity(v)!;
     expect(wantedProduction(v, port, port)).toBe('transport');
@@ -350,7 +350,7 @@ describe('AI warships', () => {
     const port = portCity(v)!;
     const other = v.myCities.find((c) => c.id !== port.id)!;
     expect(wantedProduction(v, other, port)).toBe('army');
-    addUnit(s, 'army', 1, other.x, other.y, { orders: { kind: 'sentry' } });
+    addUnit(s, 'army', 1, other.x, other.y, { orders: { kind: 'pickup' } });
     expect(wantedProduction(view(s), other, port)).toBe('destroyer');
     s.units = s.units.filter((u) => u.type !== 'army');
     const e = enemyAt(s, 'destroyer', 9);
@@ -550,7 +550,7 @@ describe('AI transports wait for an escort (Hard)', () => {
     const s = game(['*..*..']);
     const port = s.cities.find((c) => c.owner === 1)!;
     const tr = addUnit(s, 'transport', 1, port.x, port.y);
-    for (let i = 0; i < 3; i++) addUnit(s, 'army', 1, port.x, port.y, { orders: { kind: 'sentry' } });
+    for (let i = 0; i < 3; i++) addUnit(s, 'army', 1, port.x, port.y, { orders: { kind: 'pickup' } });
     s.turn = 20;
     return { s, port, tr };
   };

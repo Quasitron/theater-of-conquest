@@ -31,6 +31,7 @@ describe('keyToAction', () => {
     expect(keyToAction(' ', 'Space')).toEqual({ kind: 'action', id: 'skip' });
     expect(keyToAction('Tab', 'Tab')).toEqual({ kind: 'action', id: 'hold' });
     expect(keyToAction('s', 'KeyS')).toEqual({ kind: 'action', id: 'sentry' });
+    expect(keyToAction('b', 'KeyB')).toEqual({ kind: 'action', id: 'pickup' });
     expect(keyToAction('t', 'KeyT')).toEqual({ kind: 'action', id: 'moveTo' });
     expect(keyToAction('p', 'KeyP')).toEqual({ kind: 'action', id: 'patrol' });
     expect(keyToAction('h', 'KeyH')).toEqual({ kind: 'action', id: 'goHome' });
@@ -50,7 +51,7 @@ describe('keyToAction', () => {
   });
 
   it('no longer maps the old letter-direction keys or unbound letters', () => {
-    for (const k of ['q', 'b', 'd', 'o']) {
+    for (const k of ['q', 'd', 'o']) {
       expect(keyToAction(k, `Key${k.toUpperCase()}`)).toBeNull();
     }
   });

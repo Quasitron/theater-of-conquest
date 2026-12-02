@@ -1,4 +1,5 @@
-import { defaultCityName } from '../engine';
+import { UNIT_TYPES, canCarry, chebyshev, defaultCityName } from '../engine';
+import type { GameState } from '../engine';
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
@@ -10,7 +11,7 @@ export function migrateState1to2(st: Record<string, unknown>): Record<string, un
   return {
     ...st,
     version: 2,
-    rules: { easierNeutralCities: false, fairFirstTurn: true, sentriedStayAsGarrison: false },
+    rules: { easierNeutralCities: false, fairFirstTurn: true },
     units,
   };
 }
@@ -54,4 +55,28 @@ export function migrateSave(raw: Record<string, unknown>): { ok: true; save: Rec
   if (save.format === 2) save = migrateSave2to3(save);
   if (save.format !== 3) return { ok: false, error: 'unsupported save format' };
   return { ok: true, save };
+}
+
+/**
+ * Rules 54: Sentry became a garrison that carriers never take, and Wait for Pickup took over from it for units waiting
+ * for a ride. A game that was played without the "Sentried armies stay as garrison" rule had its sentried units taken, so
+ * they (in a city of theirs, or beside one of their Airbases) become Wait for Pickup, and routes that put units on
+ * Sentry on arrival now put them on Wait for Pickup. A game that had the rule on already meant Sentry as a garrison.
+ */
+export function sentryToPickup(state: GameState): void {
+  if ((state.rules as unknown as { sentriedStayAsGarrison?: boolean }).sentriedStayAsGarrison === true) return;
+  const fix = (r: { arrival: string }) => { if (r.arrival === 'sentry') r.arrival = 'pickup'; };
+  for (const c of state.cities) c.routes?.forEach(fix);
+  const bases = state.units.filter((u) => u.type === 'airbase');
+  for (const u of state.units) {
+    u.routes?.forEach(fix);
+    if (u.orders?.kind === 'goto' && u.orders.arrival === 'sentry') u.orders.arrival = 'pickup';
+    if (u.orders?.kind !== 'sentry' || u.carriedBy !== null || u.type === 'airbase') continue;
+    if (!UNIT_TYPES.some((c) => canCarry(c, u.type))) continue;
+    const inCity = state.cities.some((c) => c.x === u.x && c.y === u.y && c.owner === u.owner);
+    const byBase = bases.some((b) => b.owner === u.owner && chebyshev(state, u, b) <= 1);
+    if (!inCity && !byBase) continue;
+    u.orders = { kind: 'pickup' };
+    delete u.sentrySince;
+  }
 }

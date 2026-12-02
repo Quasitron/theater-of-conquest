@@ -58,9 +58,10 @@ function waitingUnits(s: GameState, u: Unit, from: Pos, base: boolean, armor: bo
       a.movesLeft > 0 && // a unit that has used its move waits for the next turn, so whatever is aboard can always get out
       a.owner === u.owner &&
       (base
-        ? chebyshev(s, a, from) <= 1 && !cityAt(s, a.x, a.y) && (a.orders === null || a.orders.kind === 'sentry')
+        ? chebyshev(s, a, from) <= 1 && !cityAt(s, a.x, a.y)
         : a.x === from.x && a.y === from.y) &&
-      !(s.rules.sentriedStayAsGarrison && a.orders !== null) &&
+      // Units with no orders, or waiting for pickup, are taken; Sentry is a garrison, and anything with other orders is busy.
+      (a.orders === null || a.orders.kind === 'pickup') &&
       (!air || (isVehicle(a.type) ? armor && a.type === 'armor' : true)),
   );
   return air ? out.sort((a, b) => Number(isVehicle(b.type)) - Number(isVehicle(a.type))) : out;

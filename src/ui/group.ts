@@ -17,6 +17,7 @@ export interface GroupBox {
 /** The orders a group can be given, with the action each one needs to be available for a unit. */
 export const GROUP_ORDERS = [
   { id: 'sentry', action: 'sentry', label: 'Sentry' },
+  { id: 'pickup', action: 'pickup', label: 'Wait for Pickup' },
   { id: 'moveTo', action: 'moveTo', label: 'Move To' },
   { id: 'escort', action: 'escort', label: 'Escort' },
   { id: 'explore', action: 'explore', label: 'Explore' },

@@ -71,7 +71,7 @@ describe('migrations', () => {
     const old = downgrade(g);
     const m = migrateState1to2(old);
     expect(m.version).toBe(2);
-    expect(m.rules).toEqual({ easierNeutralCities: false, fairFirstTurn: true, sentriedStayAsGarrison: false });
+    expect(m.rules).toEqual({ easierNeutralCities: false, fairFirstTurn: true });
     const units = m.units as Record<string, unknown>[];
     expect(units.length).toBeGreaterThan(0);
     for (const u of units) {
@@ -192,7 +192,7 @@ describe('migrations', () => {
     const a = parseSave(JSON.stringify(noRules));
     expect(a).toEqual({ ok: false, error: 'save file has an invalid game state (invalid house rules)' });
     const badRules = { ...format2Save(), rulesVersion: 1 } as unknown as Record<string, Record<string, unknown>>;
-    badRules.initial.rules = { easierNeutralCities: 1, fairFirstTurn: true, sentriedStayAsGarrison: false };
+    badRules.initial.rules = { easierNeutralCities: 1, fairFirstTurn: true };
     const b = parseSave(JSON.stringify(badRules));
     expect(b).toEqual({ ok: false, error: 'save file has an invalid game state (invalid house rules)' });
   });
@@ -253,7 +253,7 @@ describe('GameSession and house rules', () => {
 
   it('GameSession.create passes house rules into the game', () => {
     const s = GameSession.create({ world, seed: 5, seats, rules: { easierNeutralCities: true } }, null);
-    expect(s.state.rules).toEqual({ easierNeutralCities: true, fairFirstTurn: false, sentriedStayAsGarrison: false, cityStrength: false, garrisonsDefend: false, warTornCities: false, promotions: false, advancedUnits: false, submarineStrike: false, armorNoRiverCover: false, capitalCities: false, stacking: false });
+    expect(s.state.rules).toEqual({ easierNeutralCities: true, fairFirstTurn: false, cityStrength: false, garrisonsDefend: false, warTornCities: false, promotions: false, advancedUnits: false, submarineStrike: false, armorNoRiverCover: false, capitalCities: false, stacking: false });
     expect(s.toSave().rulesVersion).toBe(RULES_VERSION);
     expect(s.toSave().format).toBe(3);
   });

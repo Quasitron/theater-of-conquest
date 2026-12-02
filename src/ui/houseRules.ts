@@ -13,11 +13,6 @@ export const HOUSE_RULE_OPTIONS: { key: keyof HouseRules; label: string; hint: s
     hint: 'No city builds on turn 1, so the first player gets no head start.',
   },
   {
-    key: 'sentriedStayAsGarrison',
-    label: 'Sentried armies stay as garrison',
-    hint: "Transports leaving a city don't pick up armies on Sentry.",
-  },
-  {
     key: 'garrisonsDefend',
     label: 'Garrisons defend',
     hint: 'Each army or armor in a city adds 1 to its defence (at most +2); ships and aircraft add nothing. The garrison still dies if the city falls.',

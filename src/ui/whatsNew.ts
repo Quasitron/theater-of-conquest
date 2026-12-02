@@ -16,6 +16,13 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: 'wait-for-pickup',
+    version: '0.9.173',
+    date: '2026-12-01',
+    title: 'Wait for Pickup',
+    text: ['New order Wait for Pickup (key B): the unit sleeps without asking for orders until a ship, plane or APC takes it along, and wakes when an enemy comes near. Routes can put arriving units on it too.', 'Sentry is now always a garrison: carriers never take a sentried unit, so the house rule Sentried armies stay as garrison is gone.', 'Older games convert when you load them: routes set to Sentry on arrival, and units sentried in a city or beside an Airbase, become Wait for Pickup, so nothing changes in how they were picked up.'],
+  },
+  {
     id: 'board-needs-a-move',
     version: '0.9.172',
     date: '2026-12-01',

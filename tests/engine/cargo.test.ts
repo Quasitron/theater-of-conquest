@@ -59,8 +59,8 @@ describe('auto-sentry and auto-load', () => {
     expect(f.orders).toBeNull();
   });
 
-  function cityWithTwoArmies(rules: { sentriedStayAsGarrison: boolean }) {
-    const s = makeGame(M, { rules });
+  function cityWithTwoArmies() {
+    const s = makeGame(M);
     s.cities[2].owner = 0;
     const t = addUnit(s, 'transport', 0, 2, 2);
     const sentried = addUnit(s, 'army', 0, 2, 2, { orders: { kind: 'sentry' } });
@@ -68,27 +68,22 @@ describe('auto-sentry and auto-load', () => {
     return { s, t, sentried, plain };
   }
 
-  it('auto-load takes sentried armies by default', () => {
-    const { s, t, sentried, plain } = cityWithTwoArmies({ sentriedStayAsGarrison: false });
-    expect(moveUnit(s, rng, t, 2, [])).toBeNull();
-    expect(sentried.carriedBy).toBe(t.id);
-    expect(plain.carriedBy).toBe(t.id);
-    expect(sentried.orders).toEqual({ kind: 'sentry' });
-    expect(plain.orders).toEqual({ kind: 'sentry' });
-  });
-
-  it('with sentriedStayAsGarrison, auto-load takes only armies without orders', () => {
-    const { s, t, sentried, plain } = cityWithTwoArmies({ sentriedStayAsGarrison: true });
+  it('auto-load leaves sentried armies as the garrison and takes the rest', () => {
+    const { s, t, sentried, plain } = cityWithTwoArmies();
+    const waiting = addUnit(s, 'army', 0, 2, 2, { orders: { kind: 'pickup' } });
+    const busy = addUnit(s, 'army', 0, 2, 2, { orders: { kind: 'explore' } });
     expect(moveUnit(s, rng, t, 2, [])).toBeNull();
     expect(sentried.carriedBy).toBeNull();
+    expect(busy.carriedBy).toBeNull();
     expect(plain.carriedBy).toBe(t.id);
-    expect(plain.orders).toEqual({ kind: 'sentry' });
+    expect(waiting.carriedBy).toBe(t.id);
+    expect(waiting.orders).toEqual({ kind: 'sentry' }); // asleep aboard
   });
 });
 
 describe('carrier auto-load', () => {
-  function cityWithCarrier(rules: { sentriedStayAsGarrison: boolean }) {
-    const s = makeGame(M, { rules });
+  function cityWithCarrier() {
+    const s = makeGame(M);
     s.cities[2].owner = 0;
     const c = addUnit(s, 'carrier', 0, 2, 2);
     const sentried = addUnit(s, 'fighter', 0, 2, 2, { orders: { kind: 'sentry' } });
@@ -97,30 +92,26 @@ describe('carrier auto-load', () => {
     return { s, c, sentried, plain, army };
   }
 
-  it('a carrier leaving a city takes the fighters there, sentried ones too, but not armies', () => {
-    const { s, c, sentried, plain, army } = cityWithCarrier({ sentriedStayAsGarrison: false });
+  it('a carrier leaving a city takes the fighters there that wait for pickup or have no orders, but not armies', () => {
+    const { s, c, sentried, plain, army } = cityWithCarrier();
+    const waiting = addUnit(s, 'fighter', 0, 2, 2, { orders: { kind: 'pickup' } });
     expect(moveUnit(s, rng, c, 2, [])).toBeNull();
-    expect(sentried.carriedBy).toBe(c.id);
+    expect(sentried.carriedBy).toBeNull(); // sentry is the garrison
     expect(plain.carriedBy).toBe(c.id);
+    expect(waiting.carriedBy).toBe(c.id);
     expect(army.carriedBy).toBeNull();
-    expect([sentried.x, sentried.y]).toEqual([c.x, c.y]);
+    expect([waiting.x, waiting.y]).toEqual([c.x, c.y]);
     // Fighters taken aboard wait for orders; the player sentries them when wanted.
-    expect(sentried.orders).toBeNull();
+    expect(waiting.orders).toBeNull();
   });
 
   it('takes no more fighters than it can hold', () => {
-    const { s, c } = cityWithCarrier({ sentriedStayAsGarrison: false });
+    const { s, c } = cityWithCarrier();
     for (let i = 0; i < 9; i++) addUnit(s, 'fighter', 0, 2, 2);
     moveUnit(s, rng, c, 2, []);
     expect(cargoOf(s, c)).toHaveLength(8);
   });
 
-  it('with sentriedStayAsGarrison, leaves sentried fighters behind', () => {
-    const { s, c, sentried, plain } = cityWithCarrier({ sentriedStayAsGarrison: true });
-    moveUnit(s, rng, c, 2, []);
-    expect(sentried.carriedBy).toBeNull();
-    expect(plain.carriedBy).toBe(c.id);
-  });
 });
 
 describe('moving through cities', () => {
