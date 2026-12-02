@@ -4,8 +4,6 @@ export interface HouseRules {
   easierNeutralCities: boolean;
   /** No city produces on turn 1, so every player's first tick is on turn 2. */
   fairFirstTurn: boolean;
-  /** A transport leaving a city does not auto-load armies that have orders (Sentry); likewise carriers and fighters. */
-  sentriedStayAsGarrison: boolean;
   /** A city takes several hits to fall and keeps the damage between attacks, healing one hit a turn. */
   cityStrength: boolean;
   /** Each land unit of the owner in a city adds 1 to its defence (at most +2); ships and aircraft add nothing. */
@@ -29,7 +27,6 @@ export interface HouseRules {
 export const CLASSIC_RULES: HouseRules = {
   easierNeutralCities: false,
   fairFirstTurn: false,
-  sentriedStayAsGarrison: false,
   cityStrength: false,
   garrisonsDefend: false,
   warTornCities: false,
@@ -77,4 +74,5 @@ units rule on, older games replay differently; older saves load from their saved
 // 51: Airbase routes: units arriving at an Airbase are sent on to a city or another own Airbase.
 // 52: An Air Transport sent by Go-to to a city or own Airbase takes an Armor first.
 // 53: a unit needs a move left to board any carrier (Load or on departure); boarding at an Airbase no longer uses it.
-export const RULES_VERSION = 53;
+// 54: Sentry is always a garrison, carriers take only units with no orders or Wait for Pickup (the Sentried armies stay as garrison rule is gone).
+export const RULES_VERSION = 54;

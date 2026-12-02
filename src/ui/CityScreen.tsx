@@ -39,7 +39,7 @@ interface Props {
 export function routeSummary(view: PlayerView, route: CityRoute, from: number): string {
   const dest = routeDestinations(view, from).find((c) => c.id === route.destId);
   const types = route.types.map((t) => UNIT_STATS[t].name).join(', ');
-  const on = route.arrival === 'explore' ? 'Explore' : route.arrival === 'sentry' ? 'Sentry' : 'Wait for orders';
+  const on = route.arrival === 'explore' ? 'Explore' : route.arrival === 'sentry' ? 'Sentry' : route.arrival === 'pickup' ? 'Wait for Pickup' : 'Wait for orders';
   return `${types} → ${dest ? dest.name : 'a lost destination'} (${on})`;
 }
 
@@ -64,7 +64,7 @@ export function CityScreen({ view, city, anchor, color, error, onPick, onRename,
   const [destId, setDestId] = useState<number | null>(first?.destId ?? others[0]?.id ?? null);
   const [routeTypes, setRouteTypes] = useState<UnitType[]>(first?.types ?? []);
   const [blockWait, setBlockWait] = useState(first?.blockWait ?? 3);
-  const [arrival, setArrival] = useState<'wait' | 'sentry' | 'explore'>(first?.arrival ?? 'wait');
+  const [arrival, setArrival] = useState<'wait' | 'sentry' | 'pickup' | 'explore'>(first?.arrival ?? 'wait');
   const dest = others.find((c) => c.id === destId) ?? null;
   const canGo = dest ? routeUnitTypes(pathMapFromView(view), city, dest, dest.id < 0) : null;
   const chosen = canGo ? routeTypes.filter((t) => canGo[t]) : [];
@@ -277,9 +277,10 @@ export function CityScreen({ view, city, anchor, color, error, onPick, onRename,
             </select>
           </label>
           <label>On arrival{' '}
-            <select value={arrival} onChange={(e) => setArrival((e.target as HTMLSelectElement).value as 'wait' | 'sentry' | 'explore')}>
+            <select value={arrival} onChange={(e) => setArrival((e.target as HTMLSelectElement).value as 'wait' | 'sentry' | 'pickup' | 'explore')}>
               <option value="wait">Wait for orders</option>
               <option value="sentry">Sentry</option>
+              <option value="pickup">Wait for Pickup</option>
               <option value="explore">Explore</option>
             </select>
           </label>

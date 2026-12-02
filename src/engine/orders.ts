@@ -73,6 +73,10 @@ export function validateOrders(s: GameState, u: Unit, o: Orders): string | null 
   if (typeof o !== 'object' || o === null) return 'unknown orders';
   if (u.type === 'airbase' && o.kind !== 'sentry') return 'an airbase cannot move';
   switch (o.kind) {
+    case 'pickup':
+      if (u.carriedBy !== null) return 'already aboard';
+      if (air && !isAtRefuelPoint(s, u)) return 'aircraft can only wait for pickup in a city or on a carrier';
+      return null;
     case 'sentry':
       if (air && !isAtRefuelPoint(s, u)) return 'aircraft can only sentry in a city or on a carrier';
       return null;
@@ -345,6 +349,7 @@ export function executeOrders(
     const arrival = u.orders?.kind === 'goto' ? u.orders.arrival : undefined;
     endOrders(u, 'arrived', events);
     if (arrival === 'sentry') u.orders = { kind: 'sentry' };
+    else if (arrival === 'pickup' && validateOrders(s, u, { kind: 'pickup' }) === null) u.orders = { kind: 'pickup' };
     else if (arrival === 'repair' && u.damage > 0 && inFriendlyCity(s, u)) u.orders = { kind: 'repair' };
     else if (arrival === 'explore' && validateOrders(s, u, { kind: 'explore' }) === null) u.orders = { kind: 'explore' };
     else pickUpRoute(s, u);
@@ -366,7 +371,7 @@ export function executeOrders(
 
   for (;;) {
     const o = u.orders;
-    if (!s.units.includes(u) || o === null || o.kind === 'sentry' || o.kind === 'repair' || o.kind === 'escort' || u.movesLeft <= 0) return;
+    if (!s.units.includes(u) || o === null || o.kind === 'sentry' || o.kind === 'pickup' || o.kind === 'repair' || o.kind === 'escort' || u.movesLeft <= 0) return;
     if (o.kind === 'goto' && o.ferry) {
       // The target follows the route (it may have been edited); a lost pickup city or a vanished route ends the orders.
       const route = ferryRouteOf(s, u);
@@ -596,7 +601,7 @@ export function runEscorts(s: GameState, rng: RandomSource, pid: PlayerId, event
 /** Wakes sentries (not cargo) that have a visible enemy next to them. */
 export function wakeSentries(s: GameState, pid: PlayerId, events: GameEvent[]): void {
   for (const u of [...s.units]) {
-    if (u.owner !== pid || u.orders?.kind !== 'sentry' || u.carriedBy !== null) continue;
+    if (u.owner !== pid || (u.orders?.kind !== 'sentry' && u.orders?.kind !== 'pickup') || u.carriedBy !== null) continue;
     if (enemyAdjacent(s, u)) endOrders(u, 'enemySighted', events);
   }
 }
@@ -632,7 +637,7 @@ export function runPlayerOrders(s: GameState, rng: RandomSource, pid: PlayerId, 
   wakeRepaired(s, pid, events);
   pruneFerryRoutes(s);
   const ids = s.units
-    .filter((u) => u.owner === pid && u.orders !== null && u.orders.kind !== 'sentry' && u.orders.kind !== 'repair' && u.orders.kind !== 'escort')
+    .filter((u) => u.owner === pid && u.orders !== null && u.orders.kind !== 'sentry' && u.orders.kind !== 'pickup' && u.orders.kind !== 'repair' && u.orders.kind !== 'escort')
     .sort(frontFirst(s, pid))
     .map((u) => u.id);
   for (const id of ids) {

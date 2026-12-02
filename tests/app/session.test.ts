@@ -1,4 +1,4 @@
-﻿import { describe, it, expect } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { GameSession } from '../../src/app/session';
 import { RULES_VERSION, unitDisplayName } from '../../src/engine';
 import { describeEvent } from '../../src/ui/describe';
@@ -188,7 +188,6 @@ describe('GameSession', () => {
     const s = GameSession.create({ world, seed: 5, seats: [human('Ann'), idle('Bot')], rules: { easierNeutralCities: true } }, null);
     expect(s.view().rules.easierNeutralCities).toBe(true);
     expect(s.view().rules.fairFirstTurn).toBe(false);
-    expect(s.view().rules.sentriedStayAsGarrison).toBe(false);
   });
 
   it('validates seats', () => {

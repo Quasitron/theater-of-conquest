@@ -49,7 +49,7 @@ export function escortable(view: PlayerView, u: Unit): Unit[] {
 }
 
 export const UNIT_BUTTONS: ActionId[] = [
-  'next', 'skip', 'hold', 'sentry', 'repair', 'moveTo', 'explore', 'hunt', 'load', 'unload', 'patrol', 'escort', 'ferry', 'resumeFerry', 'resumePatrol', 'airbase', 'sabotage', 'hurt', 'incite', 'goHome', 'clearOrders', 'center', 'info', 'disband',
+  'next', 'skip', 'hold', 'sentry', 'pickup', 'repair', 'moveTo', 'explore', 'hunt', 'load', 'unload', 'patrol', 'escort', 'ferry', 'resumeFerry', 'resumePatrol', 'airbase', 'sabotage', 'hurt', 'incite', 'goHome', 'clearOrders', 'center', 'info', 'disband',
 ];
 
 /** True when a spy's own report on the city it stands in shows no garrison at all. */
@@ -92,6 +92,8 @@ export function availableActions(view: PlayerView, u: Unit): Record<ActionId, bo
     explore: !air && !fixed,
     hunt: canHunt(u.type),
     sentry: !fixed && (!air || inCity || u.carriedBy !== null),
+    // Wait asleep for a carrier to take the unit along (not aboard one already).
+    pickup: !fixed && u.carriedBy === null && (!air || inCity),
     // An Army or Armor on open land with a move left can turn itself into an Airbase (Advanced units rule); it is for good.
     airbase: view.rules.advancedUnits && canBecomeAirbase(u.type) && u.movesLeft > 0 && u.carriedBy === null && !inCity
       && view.terrain[u.y * view.width + u.x] === 'land'
@@ -145,6 +147,7 @@ export function describeOrders(
   const where = (p: Pos) => cityAt?.(p) ?? `${p.x},${p.y}`;
   switch (o.kind) {
     case 'sentry': return 'Sentry';
+    case 'pickup': return 'Waiting for Pickup';
     case 'goto': return `Go-to ${where(o.target)}`;
     case 'patrol':
       if (o.loop && o.loop.length > 0) return `Patrol circuit of ${o.loop.length + 1} legs from ${where(o.a)}`;

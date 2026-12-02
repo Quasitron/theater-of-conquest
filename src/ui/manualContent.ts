@@ -28,7 +28,7 @@ function unitLine(t: UnitType): string {
 }
 
 const KEY_ORDER = [
-  'next', 'skip', 'hold', 'sentry', 'repair', 'moveTo', 'patrol', 'goHome', 'explore', 'hunt', 'escort', 'ferry', 'resumeFerry', 'resumePatrol', 'load', 'unload',
+  'next', 'skip', 'hold', 'sentry', 'pickup', 'repair', 'moveTo', 'patrol', 'goHome', 'explore', 'hunt', 'escort', 'ferry', 'resumeFerry', 'resumePatrol', 'load', 'unload',
   'clearOrders', 'disband', 'airbase', 'sabotage', 'hurt', 'incite', 'center', 'fit', 'info', 'endTurn',
 ] as const;
 
@@ -36,7 +36,8 @@ const KEY_MEANING: Record<(typeof KEY_ORDER)[number], string> = {
   next: 'Select the next unit that is waiting for orders.',
   skip: 'Standby: leave this unit for now and move on to the next one.',
   hold: 'Hold Position: the unit stays where it is.',
-  sentry: 'Sentry: the unit sleeps until an enemy comes into sight.',
+  sentry: 'Sentry: the unit sleeps until an enemy comes into sight. A sentried unit is a garrison: transports, planes and carriers never take it along.',
+  pickup: 'Wait for Pickup: the unit sleeps, without asking for orders, until a ship, plane or APC takes it along as it leaves; it wakes when an enemy comes near. A unit with no orders is taken too, but asks for orders each turn.',
   repair: 'Repair: the unit stays put to heal (in a friendly city a unit that does not move heals 1 hit a turn).',
   moveTo: 'Move To: then click a square; the unit goes there by the shortest known way, over as many turns as it takes.',
   patrol: 'Patrol a route: press P, click each waypoint in turn (a triangle, a stretch of coast), then click the start (the city, carrier or square the unit stands on) or press Done. The unit visits the waypoints in order, returns to the start and goes round again. For out and back, click the far square, then the start. Aircraft must start at a city or carrier and can only add waypoints while the whole route, back to the base, fits in their fuel.',

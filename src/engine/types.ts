@@ -55,6 +55,8 @@ export interface Unit {
 
 export type Orders =
   | { kind: 'sentry' }
+  /** Waits (asleep, no prompts) for a carrier to take it along; wakes when an enemy comes near. A Sentry unit is a garrison and is never taken. */
+  | { kind: 'pickup' }
   | {
       kind: 'goto';
       target: Pos;
@@ -63,7 +65,7 @@ export type Orders =
       /** Turns a blocked path is waited out before the orders end (default 3). */
       wait?: number;
       /** What the unit does on arrival (default: wait for orders). */
-      arrival?: 'sentry' | 'repair' | 'explore';
+      arrival?: 'sentry' | 'pickup' | 'repair' | 'explore';
       /** Ferry route leg: heading for the route's pickup city or its drop square (the target follows the route). */
       ferry?: 'pickup' | 'drop';
     }
@@ -104,8 +106,8 @@ export interface CityRoute {
   types: UnitType[];
   /** Turns a unit waits when its way is blocked before it asks for orders. */
   blockWait: number;
-  /** 'wait' leaves the unit awaiting orders at the destination; 'sentry' puts it on sentry. */
-  arrival: 'wait' | 'sentry' | 'explore';
+  /** 'wait' leaves the unit awaiting orders at the destination; 'sentry' puts it on sentry; 'pickup' has it wait for a carrier. */
+  arrival: 'wait' | 'sentry' | 'pickup' | 'explore';
   /** The player who set the route; it lapses if the city changes hands. */
   by: PlayerId;
 }

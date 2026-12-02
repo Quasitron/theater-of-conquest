@@ -1,6 +1,6 @@
 import type { Command, GameState } from '../engine';
 import { getPlayerView, hashState, replay, RULES_VERSION } from '../engine';
-import { migrateSave } from './migrations';
+import { migrateSave, sentryToPickup } from './migrations';
 import { DIFFICULTIES, type Difficulty } from '../ai/difficulty';
 
 export interface SeatConfig {
@@ -76,7 +76,7 @@ function gameStateProblem(v: unknown): string | null {
   if (!isObj(v)) return 'game state is not an object';
   if (v.version !== 3) return 'unsupported game version';
   const r = v.rules;
-  if (!isObj(r) || typeof r.easierNeutralCities !== 'boolean' || typeof r.fairFirstTurn !== 'boolean' || typeof r.sentriedStayAsGarrison !== 'boolean') return 'invalid house rules';
+  if (!isObj(r) || typeof r.easierNeutralCities !== 'boolean' || typeof r.fairFirstTurn !== 'boolean') return 'invalid house rules';
   const { width, height, wrap, terrain, cities, units, players, fog, currentPlayer, turn, nextUnitId, rngState, winner, over } = v;
   if (!isInt(width) || !isInt(height) || width < 1 || height < 1) return 'invalid map size';
   if (typeof wrap !== 'boolean') return 'invalid wrap flag';
@@ -123,6 +123,7 @@ export function parseSave(text: string): { ok: true; save: SaveFile; note?: stri
     // Older rules: the history cannot be replayed faithfully, so the snapshot becomes the new starting point.
     try {
       const snap = snapshot as unknown as GameState;
+      if (rulesVersion < 54) sentryToPickup(snap);
       for (let p = 0; p < snap.players.length; p++) getPlayerView(snap, p);
       const save: SaveFile = { ...(raw as unknown as SaveFile), seats: recolored(seats), initial: snap, commands: [], rulesVersion: RULES_VERSION };
       return { ok: true, save, note: OLDER_VERSION_NOTE };

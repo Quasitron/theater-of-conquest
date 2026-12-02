@@ -97,7 +97,7 @@ const isFoot = (t: UnitType): boolean => t === 'army' || t === 'armor';
 /** Armies asleep in one of our cities with nothing left to do on foot: they are waiting for a ship. */
 function idleArmies(view: PlayerView): number {
   return view.myUnits.filter(
-    (u) => isFoot(u.type) && u.carriedBy === null && u.orders?.kind === 'sentry'
+    (u) => isFoot(u.type) && u.carriedBy === null && u.orders?.kind === 'pickup'
       && view.myCities.some((c) => at(c, u)),
   ).length;
 }
@@ -413,7 +413,7 @@ function decideArmy(view: PlayerView, u: Unit, port: City | null, t: AiTuning): 
     const go = goTo(view, u, home);
     if (go) return go;
   }
-  return setOrders(u, { kind: 'sentry' });
+  return setOrders(u, { kind: 'pickup' });
 }
 
 /** A transport keeps this far from an enemy warship seen within the last few turns (its move plus its reach to attack). */

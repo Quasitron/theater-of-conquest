@@ -415,7 +415,8 @@ export function drawMap(ctx: CanvasRenderingContext2D, o: DrawOptions): void {
 
   /** A unit on sentry: a small dark tag with a pale "z" at the bottom edge of its frame (cx, cy = centre of the frame). */
   const sentryTag = (u: Unit, cx: number, cy: number, scale: number, alpha: number) => {
-    if (u.orders?.kind !== 'sentry' || t * scale < ICON_MIN_TILE) return;
+    const waiting = u.orders?.kind === 'pickup';
+    if ((u.orders?.kind !== 'sentry' && !waiting) || t * scale < ICON_MIN_TILE) return;
     const size = t * scale;
     // Sized from the full tile even on the smaller city-stack picture, so it stays readable.
     const big = t * Math.max(scale, 0.8);
@@ -424,7 +425,7 @@ export function drawMap(ctx: CanvasRenderingContext2D, o: DrawOptions): void {
     const x = cx - w / 2;
     const y = cy + (size * 0.94) / 2 - h * 0.8;
     ctx.globalAlpha = alpha;
-    ctx.fillStyle = '#1f5fae';
+    ctx.fillStyle = waiting ? '#1f8a70' : '#1f5fae';
     ctx.strokeStyle = '#fff';
     ctx.lineWidth = Math.max(1.5, big * 0.035);
     ctx.beginPath();
@@ -435,7 +436,7 @@ export function drawMap(ctx: CanvasRenderingContext2D, o: DrawOptions): void {
     ctx.font = `bold ${Math.round(h * 0.8)}px system-ui, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('Zz', cx, y + h * 0.5 + 1);
+    ctx.fillText(waiting ? '↑' : 'Zz', cx, y + h * 0.5 + 1);
     ctx.globalAlpha = 1;
   };
 

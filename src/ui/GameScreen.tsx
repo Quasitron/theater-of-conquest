@@ -1114,7 +1114,7 @@ export function GameScreen({ session, onQuit }: Props) {
       const cmd: SessionCommand =
         id === 'goHome' ? { type: 'goHome', unitId: u.id }
         : id === 'repair' ? { type: 'goHome', unitId: u.id, repair: true }
-        : { type: 'setOrders', unitId: u.id, orders: id === 'sentry' ? { kind: 'sentry' } : id === 'explore' ? { kind: 'explore' } : id === 'hunt' ? { kind: 'hunt' } : id === 'moveTo' ? { kind: 'goto', target: at! } : null };
+        : { type: 'setOrders', unitId: u.id, orders: id === 'sentry' ? { kind: 'sentry' } : id === 'pickup' ? { kind: 'pickup' } : id === 'explore' ? { kind: 'explore' } : id === 'hunt' ? { kind: 'hunt' } : id === 'moveTo' ? { kind: 'goto', target: at! } : null };
       if (act(cmd)) done++;
     }
     cancelGroup();
@@ -1222,7 +1222,7 @@ export function GameScreen({ session, onQuit }: Props) {
     }
     // An aircraft that flew over another unit and stopped on its square must move on before anything else is done: End Turn
     // would refuse it, so Next, Standby and Sentry are held back until it has left.
-    if (selectedUnit && (id === 'next' || id === 'skip' || id === 'hold' || id === 'sentry') && sharesSquare(view, selectedUnit)) {
+    if (selectedUnit && (id === 'next' || id === 'skip' || id === 'hold' || id === 'sentry' || id === 'pickup') && sharesSquare(view, selectedUnit)) {
       setMessage(`${UNIT_STATS[selectedUnit.type].name} ${selectedUnit.id} is on an occupied square: move it before moving on.`);
       return;
     }
@@ -1264,6 +1264,7 @@ export function GameScreen({ session, onQuit }: Props) {
         return;
       }
       case 'sentry': return setOrders(u, { kind: 'sentry' });
+      case 'pickup': return setOrders(u, { kind: 'pickup' });
       case 'explore': return setOrders(u, { kind: 'explore' });
       case 'hunt': return setOrders(u, { kind: 'hunt' });
       case 'repair': return order(u, { type: 'goHome', unitId: u.id, repair: true });

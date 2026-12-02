@@ -261,7 +261,7 @@ describe('Air Transport ferry routes', () => {
     let s = game(true);
     const base = addUnit(s, 'airbase', 0, 6, 1);
     const p = addUnit(s, 'airCargo', 0, 6, 1, { carriedBy: base.id });
-    const armies = [1, 2, 3, 4].map(() => addUnit(s, 'army', 0, 6, 1, { orders: { kind: 'sentry' } }));
+    const armies = [1, 2, 3, 4].map(() => addUnit(s, 'army', 0, 6, 1, { orders: { kind: 'pickup' } }));
     s = run(s, { type: 'setFerry', player: 0, unitId: p.id, ferry: { pickup: airbasePickup(base.id), drop: { x: 0, y: 1 }, waitFull: true } }).s;
     expect(armies.filter((a) => at(s, a).carriedBy === p.id)).toHaveLength(4);
     s = round(s);
