@@ -13,6 +13,17 @@ function viewOf(s: ReturnType<typeof makeGame>, id: number) {
   return { v, u: v.myUnits.find((x) => x.id === id)! };
 }
 
+describe('Wait for Pickup button', () => {
+  it('is offered to units a carrier can take, not to ships that nothing carries', () => {
+    const s = makeGame(M);
+    const army = addUnit(s, 'army', 0, 1, 0);
+    const ship = addUnit(s, 'transport', 0, 3, 1);
+    const can = (id: number) => { const { v, u } = viewOf(s, id); return availableActions(v, u).pickup; };
+    expect(can(army.id)).toBe(true);
+    expect(can(ship.id)).toBe(false);
+  });
+});
+
 describe('a spy in an enemy city', () => {
   it('offers Damage Garrison only when someone is in the city', () => {
     const s = makeGame(M, { rules: { advancedUnits: true } });
