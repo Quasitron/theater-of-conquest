@@ -16,6 +16,13 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: 'computer-overseas',
+    version: '0.9.174',
+    date: '2026-12-02',
+    title: 'Computer players go on the offensive',
+    text: ['Normal and Hard computer players, teammates included, now carry the war overseas: armies with a long or crowded walk wait in port, and transports come to fetch them.', 'Spare warships sail to enemy coasts, or go looking for them, while a guard stays home. Hard gathers them into task forces and runs down invaders near its cities and its allies\'.', 'Computer armies also favour enemy cities close to a teammate\'s.'],
+  },
+  {
     id: 'wait-for-pickup',
     version: '0.9.173',
     date: '2026-12-01',

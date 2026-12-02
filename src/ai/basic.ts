@@ -192,8 +192,15 @@ function isBomberCity(view: PlayerView, city: City, port: City | null): boolean 
  * warships until the fleet is as big as it should be (the port only once it has a transport).
  */
 export function wantedProduction(view: PlayerView, city: City, port: City | null, t: AiTuning = tuningFor('normal')): UnitType {
-  const wanted = 1 + Math.floor(view.myCities.length / 8);
-  if (port && city.id === port.id && idleArmies(view) >= 1) {
+  let wanted = 1 + Math.floor(view.myCities.length / 8);
+  let builds = port !== null && city.id === port.id && idleArmies(view) >= 1;
+  if (t.overseas) {
+    // Enough transports to carry those waiting, built at the ports where they wait as well as the first port.
+    const waiting = view.myUnits.filter((u) => isFoot(u.type) && u.carriedBy === null && u.orders?.kind === 'pickup');
+    wanted = Math.max(wanted, Math.min(MAX_TRANSPORTS, Math.ceil(cargoUsed(waiting) / UNIT_STATS.transport.capacity)));
+    builds = builds || (cityOnSea(view, city) && waiting.filter((a) => at(a, city)).length >= t.armiesToSail);
+  }
+  if (builds) {
     const others = transportsOwnedOrBuilding(view) - (city.production === 'transport' ? 1 : 0);
     if (others < wanted) return 'transport';
   }
@@ -216,6 +223,12 @@ export function wantedProduction(view: PlayerView, city: City, port: City | null
   return 'army';
 }
 
+/** Squares of our cities and our teammates': units of either side of the team pass through them. */
+function friendlyCitySquares(view: PlayerView): Set<number> {
+  return new Set([...view.myCities, ...view.knownCities.filter((c) => c.owner !== null && !isFoe(view, c.owner))]
+    .map((c) => c.y * view.width + c.x));
+}
+
 /**
  * Walking (or sailing) distances from `u` over the squares it can enter on what it knows: land and own cities for
  * armies, water and own cities for ships. Squares with an enemy seen this turn are walls.
@@ -223,7 +236,7 @@ export function wantedProduction(view: PlayerView, city: City, port: City | null
 function reach(view: PlayerView, u: Unit): Map<number, number> {
   const domain = UNIT_STATS[u.type].domain;
   const w = view.width;
-  const own = new Set(view.myCities.map((c) => c.y * w + c.x));
+  const own = friendlyCitySquares(view);
   const foes = new Set(view.enemies.filter((e) => e.turnSeen === view.turn).map((e) => e.y * w + e.x));
   const ok = (i: number): boolean => {
     const t = view.terrain[i];
@@ -252,11 +265,11 @@ function reach(view: PlayerView, u: Unit): Map<number, number> {
 }
 
 /** The square beside the nearest foreign city that `u` can get to (at least one step away), or null. */
-function nearestApproach(view: PlayerView, u: Unit): Pos | null {
+function nearestApproach(view: PlayerView, u: Unit, playersOnly = false): Pos | null {
   const dist = reach(view, u);
   let best: { sq: Pos; d: number } | null = null;
   for (const c of view.knownCities) {
-    if (!isFoe(view, c.owner)) continue;
+    if (!isFoe(view, c.owner) || (playersOnly && c.owner === null)) continue;
     for (const n of neighbors(geo(view), c.x, c.y)) {
       const d = dist.get(n.y * view.width + n.x);
       if (d !== undefined && d > 0 && (best === null || d < best.d)) best = { sq: n, d };
@@ -365,11 +378,75 @@ function armyTarget(view: PlayerView, u: Unit): { city: { id: number; x: number;
     let cost = c.owner === null
       ? d - NEUTRAL_PULL
       : d - 2 * (armiesNear(view, c, RALLY_RADIUS) - (chebyshev(geo(view), u, c) <= RALLY_RADIUS ? 1 : 0));
-    if (c.owner !== null && view.myCities.some((m) => chebyshev(geo(view), m, c) <= HOME_RANGE)) cost -= 4;
+    if (c.owner !== null && view.knownCities.some((m) => m.owner !== null && !isFoe(view, m.owner) && chebyshev(geo(view), m, c) <= HOME_RANGE)) cost -= 4;
     if (c.capital) cost -= CAPITAL_PULL; // a prize: it builds faster, and holding it means more for whoever takes it
     if (best === null || cost < best.cost) best = { city: c, sq, cost };
   }
   return best;
+}
+
+/** A walk longer than this to the nearest foreign city (or a crowded one) makes an army look for a ship instead. */
+const FAR_MARCH = 20;
+/** This many armies already bound for one city are enough: the rest look elsewhere. */
+const CROWD = 16;
+/** At most this many armies wait in one port, and this many transports are wanted for those waiting. */
+const PORT_QUEUE = 12;
+const MAX_TRANSPORTS = 8;
+/** Overseas war: from this many cities on, armies may be sent to wait for a ship. */
+const OVERSEAS_FROM_CITIES = 4;
+
+/** The other armies exploring, and how many may: the rest of the army has a war to fight. */
+const explorers = (view: PlayerView, but: Unit): Unit[] =>
+  landArmies(view).filter((a) => a.id !== but.id && a.orders?.kind === 'explore');
+const exploreCap = (view: PlayerView): number => Math.max(4, Math.ceil(view.myCities.length / 4));
+
+/** Sailing distance from a port to the nearest known foreign city (to the water beside it), or Infinity. */
+function seaDistance(view: PlayerView, port: City): number {
+  const dist = reach(view, { type: 'transport', x: port.x, y: port.y } as Unit);
+  let best = Infinity;
+  for (const c of view.knownCities) {
+    if (c.owner === null || !isFoe(view, c.owner)) continue;
+    for (const n of neighbors(geo(view), c.x, c.y)) {
+      const d = dist.get(n.y * view.width + n.x);
+      if (d !== undefined && d > 0 && d < best) best = d;
+    }
+  }
+  return best;
+}
+
+/**
+ * The port an army should go to and wait in for a ship, or null when it should march: the walk to the nearest foreign
+ * city is long (or there is none, or plenty of armies are bound for it already), and from a port it can walk to, an
+ * enemy player's city is nearer by sea.
+ */
+function embarkation(view: PlayerView, u: Unit, target: ReturnType<typeof armyTarget>, t: AiTuning): City | null {
+  if (view.turn < t.fleetFromTurn || view.myCities.length < OVERSEAS_FROM_CITIES) return null;
+  if (!view.knownCities.some((c) => c.owner !== null && isFoe(view, c.owner))) return null;
+  const dist = reach(view, u);
+  const march = target ? dist.get(target.sq.y * view.width + target.sq.x) ?? Infinity : Infinity;
+  const crowded = target !== null && march > RALLY_RADIUS + 1 && landArmies(view).filter((a) => a.id !== u.id
+    && chebyshev(geo(view), a.orders?.kind === 'goto' ? a.orders.target : a, target.city) <= RALLY_RADIUS).length >= CROWD;
+  if (march <= FAR_MARCH && !crowded) return null;
+  const limit = crowded ? Infinity : march;
+  const queued = (c: City) => landArmies(view).filter((a) => a.id !== u.id
+    && ((a.orders?.kind === 'pickup' && at(a, c)) || (a.orders?.kind === 'goto' && at(a.orders.target, c)))).length;
+  const ports = view.myCities
+    .map((c) => ({ c, d: dist.get(c.y * view.width + c.x) }))
+    .filter((p): p is { c: City; d: number } => p.d !== undefined && p.d <= limit && queued(p.c) < PORT_QUEUE && cityOnSea(view, p.c))
+    .sort((a, b) => a.d - b.d || a.c.id - b.c.id)
+    .slice(0, 4);
+  for (const { c, d } of ports) {
+    if (d + seaDistance(view, c) < limit) return c;
+  }
+  return null;
+}
+
+/** An enemy land unit seen lately close to one of the team's cities, and close enough to u to go after. */
+const INVADER_REACH = 8;
+function invaderNear(view: PlayerView, u: Unit): boolean {
+  return view.enemies.some((e) => UNIT_STATS[e.type].domain === 'land' && e.turnSeen >= view.turn - HUNT_MEMORY
+    && chebyshev(geo(view), u, e) <= INVADER_REACH
+    && view.knownCities.some((c) => c.owner !== null && !isFoe(view, c.owner) && chebyshev(geo(view), c, e) <= HOME_RANGE));
 }
 
 function decideArmy(view: PlayerView, u: Unit, port: City | null, t: AiTuning): SessionCommand | null {
@@ -400,13 +477,21 @@ function decideArmy(view: PlayerView, u: Unit, port: City | null, t: AiTuning): 
     const dir = dirTo(view, u, foe);
     if (dir !== null) return { type: 'move', unitId: u.id, dir };
   }
+  // Hard: run down invaders near our cities or a teammate's.
+  if (t.hunting && invaderNear(view, u)) return setOrders(u, { kind: 'hunt' });
+  const mayExplore = !t.overseas || explorers(view, u).length < exploreCap(view);
   // Some armies keep uncovering the map, so the neutral cities behind the front are found and taken.
-  if (u.id % EXPLORER_EVERY === 0 && findFrontier(pathMapFromView(view), u) !== null) return setOrders(u, { kind: 'explore' });
-  // March on the nearest foreign city we can reach on foot.
+  if (mayExplore && u.id % EXPLORER_EVERY === 0 && findFrontier(pathMapFromView(view), u) !== null) return setOrders(u, { kind: 'explore' });
   const target = armyTarget(view, u);
+  // A long walk (or none at all) with a shorter way by sea: wait in a port for a ship.
+  if (t.overseas) {
+    const ride = embarkation(view, u, target, t);
+    if (ride) return at(u, ride) ? setOrders(u, { kind: 'pickup' }) : setOrders(u, { kind: 'goto', target: { x: ride.x, y: ride.y } });
+  }
+  // March on the nearest foreign city we can reach on foot.
   if (target) return setOrders(u, { kind: 'goto', target: target.sq });
   // Uncover more of the map.
-  if (findFrontier(pathMapFromView(view), u) !== null) return setOrders(u, { kind: 'explore' });
+  if (mayExplore && findFrontier(pathMapFromView(view), u) !== null) return setOrders(u, { kind: 'explore' });
   // Nothing to do: wait in the port for a transport (or in the nearest city).
   const home = port ?? nearestOwnCity(view, u, false);
   if (home && !at(u, home)) {
@@ -494,20 +579,40 @@ function safeApproach(view: PlayerView, u: Unit): SessionCommand | 'hold' | 'non
   }
   return squares.length > 0 ? 'hold' : 'none';
 }
+/** The port with armies waiting that this empty transport should fetch: reachable, not already served, nearest first. */
+function fetchPort(view: PlayerView, u: Unit, t: AiTuning): City | null {
+  const dist = reach(view, u);
+  const need = view.turn >= LATE_TURN ? t.lateArmiesToSail : t.armiesToSail;
+  const others = view.myUnits.filter((w) => w.type === 'transport' && w.id !== u.id && !view.myUnits.some((c) => c.carriedBy === w.id));
+  const served = (c: City) => others.some((w) => at(w, c) || (w.orders?.kind === 'goto' && at(w.orders.target, c)));
+  return view.myCities
+    .map((c) => ({ c, d: dist.get(c.y * view.width + c.x) }))
+    .filter((p): p is { c: City; d: number } => p.d !== undefined && !served(p.c)
+      && cargoUsed(view.myUnits.filter((a) => isFoot(a.type) && a.carriedBy === null && a.orders?.kind === 'pickup' && at(a, p.c))) >= need)
+    .sort((a, b) => a.d - b.d || a.c.id - b.c.id)[0]?.c ?? null;
+}
+
 function decideTransport(view: PlayerView, u: Unit, t: AiTuning): SessionCommand | null {
   const cargo = view.myUnits.filter((c) => c.carriedBy === u.id);
   const inCity = view.myCities.some((c) => at(c, u));
   if (inCity) {
-    const waiting = cargoUsed(view.myUnits.filter((a) => isFoot(a.type) && a.carriedBy === null && at(a, u)));
+    // Only those with a move left can board: ones that have just walked in are waited for until next turn.
+    const waiting = cargoUsed(view.myUnits.filter((a) => isFoot(a.type) && a.carriedBy === null && at(a, u) && a.movesLeft > 0));
     const need = view.turn >= LATE_TURN ? t.lateArmiesToSail : t.armiesToSail;
     const ready = cargo.length === 0 && waiting >= need;
+    if (!ready && t.overseas && cargo.length === 0 && waiting === 0) {
+      const other = fetchPort(view, u, t);
+      if (other && !at(other, u)) return goTo(view, u, other);
+    }
     if (!ready || (t.escorts && !escortReady(view, u))) return null;
     if (t.avoidPatrols) {
       const safe = safeApproach(view, u);
       if (safe === 'hold') return null;
       if (safe !== 'none') return safe;
     }
-    return setOrders(u, { kind: 'explore' });
+    // Make straight for an enemy when one is known to be reachable by sea.
+    const war = t.overseas ? nearestApproach(view, u, true) : null;
+    return war ? setOrders(u, { kind: 'goto', target: war }) : setOrders(u, { kind: 'explore' });
   }
   if (cargo.length > 0) {
     const nextToCity = view.knownCities.some((c) => isFoe(view, c.owner) && chebyshev(geo(view), u, c) <= 1);
@@ -519,12 +624,12 @@ function decideTransport(view: PlayerView, u: Unit, t: AiTuning): SessionCommand
       if (safe === 'hold') return null;
       if (safe !== 'none') return safe;
     }
-    const approach = nearestApproach(view, u);
+    const approach = (t.overseas ? nearestApproach(view, u, true) : null) ?? nearestApproach(view, u);
     if (approach) return setOrders(u, { kind: 'goto', target: approach });
     if (findFrontier(pathMapFromView(view), u) !== null) return setOrders(u, { kind: 'explore' });
   }
   // Empty, or nowhere to go: return to a port.
-  const home = nearestOwnCity(view, u, true);
+  const home = (t.overseas ? fetchPort(view, u, t) : null) ?? nearestOwnCity(view, u, true);
   return home ? goTo(view, u, home) : null;
 }
 
@@ -627,8 +732,6 @@ function patrolEnd(view: PlayerView, u: Unit): Pos | null {
 
 /** A warship counts as escorting a transport when it is within this many squares of it. */
 const ESCORT_NEAR = 2;
-/** A free warship will go to a loaded transport at most this far away. */
-const ESCORT_RANGE = 12;
 
 /** Armies waiting beside a transport in a city, and how many it wants before it sails. */
 function sailReady(view: PlayerView, tr: Unit, t: AiTuning): boolean {
@@ -668,7 +771,7 @@ function escortOrders(view: PlayerView, u: Unit, t: AiTuning): SessionCommand | 
   const dist = reach(view, u);
   let goal: { sq: Pos; d: number } | null = null;
   for (const tr of wards) {
-    if (chebyshev(geo(view), u, tr) > ESCORT_RANGE || others.some((w) => chebyshev(geo(view), w, tr) <= ESCORT_NEAR)) continue;
+    if (chebyshev(geo(view), u, tr) > t.escortRange || others.some((w) => chebyshev(geo(view), w, tr) <= ESCORT_NEAR)) continue;
     const squares = view.myCities.some((c) => at(c, tr)) ? [{ x: tr.x, y: tr.y }] : neighbors(geo(view), tr.x, tr.y);
     for (const n of squares) {
       const d = dist.get(n.y * view.width + n.x);
@@ -677,6 +780,63 @@ function escortOrders(view: PlayerView, u: Unit, t: AiTuning): SessionCommand | 
   }
   return goal ? setOrders(u, { kind: 'goto', target: goal.sq }) : 'none';
 }
+/** The oldest warships stay in home waters: one of a small fleet, two once it numbers five. */
+const homeGuard = (fleet: number): number => (fleet >= 5 ? 2 : 1);
+/** A ship this close to an enemy player's city is in enemy waters already. */
+const ON_STATION = 6;
+/** Ships this close together sail as one task force, and gather this close to the port. */
+const FORCE_RADIUS = 8;
+const RALLY_NEAR = 3;
+/** Ships in enemy waters hunt enemy ships seen within this many turns. */
+const HUNT_ORDER_MEMORY = 10;
+
+/**
+ * Orders for a warship that is not needed at home: sail to the water by the nearest enemy player's city it can reach
+ * (Hard gathers a task force by the port first), or go looking for one when none is known. 'none' means the ship keeps to its usual duties: it is home guard,
+ * already in enemy waters (where Hard hunts), or no enemy coast can be reached. null: wait where it is.
+ */
+function sortieOrders(view: PlayerView, u: Unit, t: AiTuning): SessionCommand | null | 'none' {
+  const fleet = view.myUnits.filter((w) => isWarship(w.type) && w.carriedBy === null).sort((a, b) => a.id - b.id);
+  const guard = homeGuard(fleet.length);
+  if (fleet.findIndex((w) => w.id === u.id) < guard) return 'none';
+  const enemy = view.knownCities.filter((c) => c.owner !== null && isFoe(view, c.owner));
+  const onStation = (w: Pos) => enemy.some((c) => chebyshev(geo(view), w, c) <= ON_STATION);
+  const dist = reach(view, u);
+  if (onStation(u)) {
+    const prey = t.hunting && view.enemies.some((e) => UNIT_STATS[e.type].domain === 'sea' && e.turnSeen >= view.turn - HUNT_ORDER_MEMORY
+      && neighbors(geo(view), e.x, e.y).some((n) => (dist.get(n.y * view.width + n.x) ?? 0) > 0));
+    return prey && u.orders?.kind !== 'hunt' ? setOrders(u, { kind: 'hunt' }) : 'none';
+  }
+  let goal: { sq: Pos; d: number } | null = null;
+  for (const [i, d] of dist) {
+    if (d <= 0 || (goal !== null && d >= goal.d)) continue;
+    const sq = { x: i % view.width, y: Math.floor(i / view.width) };
+    if (view.terrain[i] === 'water' && enemy.some((c) => chebyshev(geo(view), sq, c) <= 2)) goal = { sq, d };
+  }
+  // No enemy coast found, or no known way to it: spare ships go and look.
+  if (!goal) {
+    if (findFrontier(pathMapFromView(view), u) === null) return 'none';
+    return setOrders(u, { kind: t.hunting ? 'hunt' : 'explore' });
+  }
+  const together = fleet.slice(guard).filter((w) => w.damage === 0 && chebyshev(geo(view), u, w) <= FORCE_RADIUS).length;
+  const port = portCity(view);
+  if (together < t.taskForce && port && !onStation(port)) {
+    // Gather by the port and wait there for company.
+    if (chebyshev(geo(view), u, port) <= RALLY_NEAR) return u.orders?.kind === 'sentry' ? null : setOrders(u, { kind: 'sentry' });
+    const home = nearestApproachTo(view, dist, port);
+    if (home) return setOrders(u, { kind: 'goto', target: home });
+  }
+  return setOrders(u, { kind: 'goto', target: goal.sq });
+}
+
+/** The nearest reachable square beside p (at least a step away), or null. */
+function nearestApproachTo(view: PlayerView, dist: Map<number, number>, p: Pos): Pos | null {
+  return neighbors(geo(view), p.x, p.y)
+    .map((n) => ({ n, d: dist.get(n.y * view.width + n.x) }))
+    .filter((x): x is { n: Pos; d: number } => x.d !== undefined && x.d > 0)
+    .sort((a, b) => a.d - b.d)[0]?.n ?? null;
+}
+
 function decideWarship(view: PlayerView, u: Unit, t: AiTuning): SessionCommand | null {
   const inCity = view.myCities.some((c) => at(c, u));
   const ships = enemyShips(view);
@@ -758,6 +918,12 @@ function decideWarship(view: PlayerView, u: Unit, t: AiTuning): SessionCommand |
       }
     }
     if (goal) return setOrders(u, { kind: 'goto', target: goal.sq });
+  }
+
+  // Spare ships carry the war to the enemy's coast.
+  if (t.overseas) {
+    const sortie = sortieOrders(view, u, t);
+    if (sortie !== 'none') return sortie;
   }
 
   // Otherwise keep watch: patrol out to sea toward the enemy and back.
@@ -1019,11 +1185,32 @@ export function nextAction(view: PlayerView, memo: AiMemo): SessionCommand | nul
     if (cmd && bump(memo, `u${u.id}`)) return cmd;
   }
 
+  if (memo.tuning.overseas) {
+    // Explorers beyond the cap are given something better to do.
+    const exploring = view.myUnits.filter((u) => isFoot(u.type) && u.carriedBy === null && u.orders?.kind === 'explore').sort((a, b) => a.id - b.id);
+    for (const u of exploring.slice(exploreCap(view))) {
+      if (u.movesLeft <= 0 || (memo.tries.get(`u${u.id}`) ?? 0) >= MAX_TRIES) continue;
+      const cmd = decideArmy(view, u, port, memo.tuning);
+      if (cmd && bump(memo, `u${u.id}`)) return cmd;
+    }
+    // Warships keeping watch are sent to sea war once they can be spared.
+    const watching = view.myUnits
+      .filter((u) => isWarship(u.type) && u.movesLeft > 0 && u.damage === 0 && u.carriedBy === null
+        && (u.orders?.kind === 'patrol' || u.orders?.kind === 'sentry'))
+      .sort((a, b) => a.id - b.id);
+    for (const u of watching) {
+      if ((memo.tries.get(`u${u.id}`) ?? 0) >= MAX_TRIES) continue;
+      if (memo.tuning.escorts && escortOrders(view, u, memo.tuning) !== 'none') continue; // escort duty comes first
+      const cmd = sortieOrders(view, u, memo.tuning);
+      if (cmd !== 'none' && cmd !== null && bump(memo, `u${u.id}`)) return cmd;
+    }
+  }
+
   // Hard: warships on patrol (or idling on sentry) are pulled onto escort duty when a loaded transport is at sea.
   if (memo.tuning.escorts) {
     const busy = view.myUnits
       .filter((u) => isWarship(u.type) && u.movesLeft > 0 && u.damage === 0 && u.carriedBy === null
-        && (u.orders?.kind === 'patrol' || u.orders?.kind === 'sentry'))
+        && (u.orders?.kind === 'patrol' || u.orders?.kind === 'sentry' || u.orders?.kind === 'explore' || u.orders?.kind === 'hunt'))
       .sort((a, b) => a.id - b.id);
     for (const u of busy) {
       if ((memo.tries.get(`u${u.id}`) ?? 0) >= MAX_TRIES) continue;
