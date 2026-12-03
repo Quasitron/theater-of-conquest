@@ -506,6 +506,13 @@ export function drawMap(ctx: CanvasRenderingContext2D, o: DrawOptions): void {
       if (mx === a.x && my === a.y && !hidden(mx, my)) unitMark(sx, sy, colors[a.owner], a.type, 1, 1, 0.5, 0.5, false, a.rank ?? 0);
     });
   }
+  // An allied stack carries a count badge, like any other. Where a unit of yours shares the square, your own badge counts them.
+  for (const key of new Set(showUnits ? view.allyUnits.map((a) => `${a.x},${a.y}`) : [])) {
+    const [x, y] = key.split(',').map(Number);
+    if (view.myUnits.some((u) => u.carriedBy === null && u.x === x && u.y === y)) continue;
+    const n = view.allyUnits.filter((a) => a.x === x && a.y === y && a.type !== 'airbase').length; // an Airbase is not counted
+    if (n > 1) each((mx, my, sx, sy) => { if (mx === x && my === y && !hidden(mx, my)) badge(sx, sy, n); });
+  }
 
   /** Bottom-right: the top-left holds the rank chevrons. A red cross on a white square marks a crippled unit. */
   const crippledCross = (sx: number, sy: number) => {
