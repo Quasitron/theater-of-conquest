@@ -7,6 +7,7 @@ The title screen shows `Version X.Y.Z · build <hash> · <date>` (`src/ui/versio
 
 | Version | Date | What it covers |
 | --- | --- | --- |
+| 0.9.177 | 2026-12-03 | Clicking an ally's unit shows it in the side panel, with the stack on its square and what it carries. Allied stacks carry a count badge on the map. |
 | 0.9.176 | 2026-12-03 | Fixed: destroying a unit left its sighting behind (a sunk submarine stayed as a ghost that blocked movement). A splash survivor in a stack is now sighted and named in the log. Rules version 55. |
 | 0.9.175 | 2026-12-03 | Pacific theater rebalanced to four even homes (nationAreas, startCity, mustHave and straits theater options). Fixed: computer armies waiting inland for a transport forever (explorer cap and no wake-up). |
 | 0.9.174 | 2026-12-02 | AI carries the war overseas (Normal and Hard; helps computer teammates attack): armies with a long or crowded walk wait in port for a ship; transports are built where armies wait, fetch them from any port and make for an enemy; only a share of armies explore; spare warships sail to enemy coasts or go looking (Hard gathers task forces of 3, hunts, escorts from farther); Hard armies hunt invaders near the team's cities; armies favour enemy cities near allies and pass through allied cities. Transports at every level wait for armies that can still board. Fixes Hard transports waiting for ever for an escort that was too far away (seen: 740 armies stuck in one port); many more transports when long queues wait, built in other ports too. |

@@ -47,7 +47,7 @@ export interface PlayerView {
   /** The other players on my team. Their cities and units are shared with me, and never enemies. */
   allies: PlayerId[];
   /** Units of my allies out in the open (those inside a city show with the city). */
-  allyUnits: { id: number; type: UnitType; owner: PlayerId; x: number; y: number; rank?: number }[];
+  allyUnits: { id: number; type: UnitType; owner: PlayerId; x: number; y: number; rank?: number; /** What it carries (only set when it carries something). */ cargo?: UnitType[] }[];
   myUnits: Unit[];
   myCities: City[];
   /** `damage` is the city's hits taken (city strength rule only; 0 otherwise). */
@@ -104,7 +104,10 @@ export function getPlayerView(s: GameState, me: PlayerId): PlayerView {
     allies: teammatesOf(s, me),
     allyUnits: s.units
       .filter((u) => u.owner !== me && u.carriedBy === null && areFriendly(s, u.owner, me) && !s.cities.some((c) => c.x === u.x && c.y === u.y))
-      .map((u) => ({ id: u.id, type: u.type, owner: u.owner, x: u.x, y: u.y, ...(rankOf(u.wins, u.type) > 0 ? { rank: rankOf(u.wins, u.type) } : {}) })),
+      .map((u) => {
+        const cargo = s.units.filter((c) => c.carriedBy === u.id).map((c) => c.type);
+        return { id: u.id, type: u.type, owner: u.owner, x: u.x, y: u.y, ...(rankOf(u.wins, u.type) > 0 ? { rank: rankOf(u.wins, u.type) } : {}), ...(cargo.length > 0 ? { cargo } : {}) };
+      }),
     myUnits: structuredClone(s.units.filter((u) => u.owner === me)),
     myCities: structuredClone(s.cities.filter((c) => c.owner === me)),
     knownCities: s.cities

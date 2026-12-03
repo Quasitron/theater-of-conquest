@@ -14,7 +14,7 @@ import { UNIT_ICONS } from './unitIcons';
 import { Chevrons } from './Chevrons';
 import { Flag } from './Flag';
 
-export type Selection = { kind: 'unit'; id: number } | { kind: 'city'; id: number } | { kind: 'enemy'; id: number } | null;
+export type Selection = { kind: 'unit'; id: number } | { kind: 'city'; id: number } | { kind: 'enemy'; id: number } | { kind: 'ally'; id: number } | null;
 
 /**
  * The side panel's scrolling box. When more of it lies below the visible part (a phone or an iPad squeezes it under the log)
@@ -63,6 +63,8 @@ interface Props {
   onSelectUnit: (id: number) => void;
   /** Picks another enemy marker from a stack list. */
   onSelectEnemy: (markerId: number) => void;
+  /** Picks an ally's unit (its unit id) from a stack list. */
+  onSelectAlly: (id: number) => void;
   onProduction: (cityId: number, type: UnitType | null) => void;
   onAction: (id: ActionId) => void;
   onOpenCity: (cityId: number) => void;
@@ -74,6 +76,13 @@ interface Props {
   myColor: string;
   /** The colour of the enemy unit being looked at, for its picture's frame. */
   enemyColor: string;
+  /** The colour of the ally's unit being looked at. */
+  allyColor: string;
+}
+
+/** What an ally's unit carries ("2 Armies"), or "" when nothing. */
+function allyLoad(a: PlayerView['allyUnits'][number]): string {
+  return a.cargo ? cargoSummary(a.cargo.map((type) => ({ type }))) : '';
 }
 
 function UnitDetails({ u, view, onAction, onSelectUnit, onBaseRoutes, myColor }: {
@@ -149,7 +158,7 @@ function UnitDetails({ u, view, onAction, onSelectUnit, onBaseRoutes, myColor }:
               </li>
             ))}
             {mates.map((o) => (
-              <li key={`a${o.id}`}><span class="mate">{UNIT_STATS[o.type].name} · {view.players[o.owner].name}</span></li>
+              <li key={`a${o.id}`}><span class="mate">{UNIT_STATS[o.type].name} · {view.players[o.owner].name}{allyLoad(o) && ` · carrying ${allyLoad(o)}`}</span></li>
             ))}
           </ul>
         </div>
@@ -228,8 +237,37 @@ function EmptyPanel({ text, readyCount, onAction }: { text: string; readyCount: 
   );
 }
 
-function SidePanelView({ view, selection, onSelectUnit, onSelectEnemy, onProduction, onAction, onOpenCity, onBaseRoutes, readyCount, myColor, enemyColor }: Props) {
+function SidePanelView({ view, selection, onSelectUnit, onSelectEnemy, onSelectAlly, onProduction, onAction, onOpenCity, onBaseRoutes, readyCount, myColor, enemyColor, allyColor }: Props) {
   if (!selection) return <EmptyPanel text="Select a unit or city." readyCount={readyCount} onAction={onAction} />;
+  if (selection.kind === 'ally') {
+    const a = view.allyUnits.find((x) => x.id === selection.id);
+    if (!a) return <EmptyPanel text="That unit is no longer there." readyCount={readyCount} onAction={onAction} />;
+    const stack = view.allyUnits.filter((x) => x.x === a.x && x.y === a.y);
+    return (
+      <ScrollPanel>
+        <Picture src={UNIT_ICONS[a.type]?.src} color={allyColor} />
+        <h3><span class="glyph owned" style={{ background: allyColor }}>{UNIT_GLYPH[a.type]}</span> {UNIT_STATS[a.type].name}<Chevrons rank={a.rank ?? 0} /></h3>
+        <p><Flag name={view.players[a.owner].name} /> {view.players[a.owner].name} (ally)</p>
+        {groundUnder(view, a) && <p>Terrain: {groundUnder(view, a)}</p>}
+        {UNIT_STATS[a.type].carries.length > 0 && <p>Carrying: {allyLoad(a) || 'nothing'}</p>}
+        {stack.length > 1 && (
+          <div class="square-units">
+            <h4>On this square ({stack.filter((o) => o.type !== 'airbase').length})</h4>
+            <ul class="cargo-list">
+              {stack.map((o) => (
+                <li key={o.id}>
+                  <button class={o.id === a.id ? 'current' : ''} aria-current={o.id === a.id} onClick={(ev) => { blur(ev); onSelectAlly(o.id); }}>
+                    {UNIT_STATS[o.type].name}{o.rank ? ` · ${RANK_NAMES[o.rank]}` : ''} · {view.players[o.owner].name}{allyLoad(o) && ` · carrying ${allyLoad(o)}`}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        <NextBar readyCount={readyCount} onAction={onAction} />
+      </ScrollPanel>
+    );
+  }
   if (selection.kind === 'enemy') {
     const e = view.enemies.find((x) => x.markerId === selection.id);
     if (!e) return <EmptyPanel text="That unit is no longer in view." readyCount={readyCount} onAction={onAction} />;

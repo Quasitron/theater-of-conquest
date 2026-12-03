@@ -1508,6 +1508,9 @@ export function GameScreen({ session, onQuit }: Props) {
       if (total < limit) return giveRoute(orderer, { kind: 'goto', target: p }, p);
     }
     if (unit) return setSelection({ kind: 'unit', id: unit.id });
+    // An ally's unit here: show what it is. With a unit selected the click stays an order if that unit can go there.
+    const ally = view.allyUnits.find((a) => a.x === p.x && a.y === p.y);
+    if (ally && !(orderer && explored && planPath(view, orderer, p).path !== null)) return setSelection({ kind: 'ally', id: ally.id });
     // An enemy unit seen here: say what it is (with nothing selected the panel shows it; otherwise the click is still an order).
     const foe = view.enemies.filter((e) => e.x === p.x && e.y === p.y)
       .sort((a, b) => Number(b.visibleNow) - Number(a.visibleNow) || b.turnSeen - a.turnSeen)[0];
@@ -1680,6 +1683,7 @@ export function GameScreen({ session, onQuit }: Props) {
     onAction: (id: ActionId) => latest.current.doAction(id),
     onSelectUnit: (id: number) => latest.current.select(id),
     onSelectEnemy: (id: number) => setSelection({ kind: 'enemy', id }),
+    onSelectAlly: (id: number) => setSelection({ kind: 'ally', id }),
     onOpenCity: (id: number) => latest.current.openCity(id),
     onBaseRoutes: (id: number) => latest.current.openBase(id),
     onProduction: (cityId: number, unitType: UnitType | null) => { latest.current.act({ type: 'setProduction', cityId, unitType }); },
@@ -1834,9 +1838,11 @@ export function GameScreen({ session, onQuit }: Props) {
           view={view}
           myColor={colors[view.me]}
           enemyColor={selection?.kind === 'enemy' ? colors[view.enemies.find((e) => e.markerId === selection.id)?.owner ?? view.me] : colors[view.me]}
+          allyColor={selection?.kind === 'ally' ? colors[view.allyUnits.find((a) => a.id === selection.id)?.owner ?? view.me] : colors[view.me]}
           selection={selection}
           onSelectUnit={stable.onSelectUnit}
           onSelectEnemy={stable.onSelectEnemy}
+          onSelectAlly={stable.onSelectAlly}
           onProduction={stable.onProduction}
           onAction={stable.onAction}
           onOpenCity={stable.onOpenCity}
