@@ -197,7 +197,7 @@ function sharesWater(view: PlayerView, city: City, waiting: readonly Unit[]): bo
   return waiting.some((a) => dist.has(a.y * view.width + a.x) && view.myCities.some((c) => at(c, a)));
 }
 
-export function wantedProduction(view: PlayerView, city: City, port: City | null, t: AiTuning = tuningFor('normal')): UnitType {
+export function wantedProduction(view: PlayerView, city: City, port: City | null, t: AiTuning = tuningFor('normal')): UnitType | null {
   let wanted = 1 + Math.floor(view.myCities.length / 8);
   let builds = port !== null && city.id === port.id && idleArmies(view) >= 1;
   if (t.overseas) {
@@ -227,6 +227,8 @@ export function wantedProduction(view: PlayerView, city: City, port: City | null
     const portReady = city.id !== port?.id || view.myUnits.some((u) => u.type === 'transport');
     if (portReady && ships < wantedWarships(view, t)) return warshipFor(view, t, ships, city);
   }
+  // Far more armies wait for ships than could be shipped for a long while: build no more until the queue shrinks.
+  if (t.overseas && armySurplus(view) && !threatened(view, city)) return null;
   // Hard builds Armor in every third city when the Advanced units rule is on, to crack held cities.
   if (t.armor && view.rules.advancedUnits && city.id % 3 === 0) return 'armor';
   return 'army';
@@ -403,6 +405,34 @@ const PORT_QUEUE = 12;
 const MAX_TRANSPORTS = 24;
 /** Overseas war: from this many cities on, armies may be sent to wait for a ship. */
 const OVERSEAS_FROM_CITIES = 4;
+/** This many armies waiting for ships (or this many per city, when that is more) is a surplus: no more are built. */
+const SURPLUS_ARMIES = 36;
+const SURPLUS_PER_CITY = 6;
+
+function armySurplus(view: PlayerView): boolean {
+  return idleArmies(view) >= Math.max(SURPLUS_ARMIES, SURPLUS_PER_CITY * view.myCities.length);
+}
+
+/** Armies waiting for a ship in a city or on their way there, not counting `but`. */
+const queueFor = (view: PlayerView, c: Pos, but: number): number => landArmies(view).filter((a) => a.id !== but
+  && ((a.orders?.kind === 'pickup' && at(a, c)) || (a.orders?.kind === 'goto' && at(a.orders.target, c)))).length;
+
+/**
+ * The port with room for one more where an army with nothing else to do should wait for a ship: of the nearest few it
+ * can walk to, the one with the least walk and sail to an enemy. Null when every port in reach is full.
+ */
+function waitingPort(view: PlayerView, u: Unit): City | null {
+  const dist = reach(view, u);
+  return view.myCities
+    .map((c) => ({ c, d: dist.get(c.y * view.width + c.x) }))
+    .filter((p): p is { c: City; d: number } => p.d !== undefined && queueFor(view, p.c, u.id) < PORT_QUEUE && cityOnSea(view, p.c))
+    .sort((a, b) => a.d - b.d || a.c.id - b.c.id)
+    .slice(0, 6)
+    .map((p) => ({ c: p.c, cost: p.d + Math.min(seaDistance(view, p.c), NO_SEA_WAY) }))
+    .sort((a, b) => a.cost - b.cost || a.c.id - b.c.id)[0]?.c ?? null;
+}
+/** What a port with no known sea way to an enemy counts as: worse than any that has one. */
+const NO_SEA_WAY = 1000;
 
 /** The other armies exploring, and how many may: the rest of the army has a war to fight. */
 const explorers = (view: PlayerView, but: Unit): Unit[] =>
@@ -437,11 +467,9 @@ function embarkation(view: PlayerView, u: Unit, target: ReturnType<typeof armyTa
     && chebyshev(geo(view), a.orders?.kind === 'goto' ? a.orders.target : a, target.city) <= RALLY_RADIUS).length >= CROWD;
   if (march <= FAR_MARCH && !crowded) return null;
   const limit = crowded ? Infinity : march;
-  const queued = (c: City) => landArmies(view).filter((a) => a.id !== u.id
-    && ((a.orders?.kind === 'pickup' && at(a, c)) || (a.orders?.kind === 'goto' && at(a.orders.target, c)))).length;
   const ports = view.myCities
     .map((c) => ({ c, d: dist.get(c.y * view.width + c.x) }))
-    .filter((p): p is { c: City; d: number } => p.d !== undefined && p.d <= limit && queued(p.c) < PORT_QUEUE && cityOnSea(view, p.c))
+    .filter((p): p is { c: City; d: number } => p.d !== undefined && p.d <= limit && queueFor(view, p.c, u.id) < PORT_QUEUE && cityOnSea(view, p.c))
     .sort((a, b) => a.d - b.d || a.c.id - b.c.id)
     .slice(0, 4);
   for (const { c, d } of ports) {
@@ -501,8 +529,16 @@ function decideArmy(view: PlayerView, u: Unit, port: City | null, t: AiTuning): 
   if (target) return setOrders(u, { kind: 'goto', target: target.sq });
   // Uncover more of the map. With nothing to march on and no ship to wait for, this is open to any number of armies.
   if (findFrontier(pathMapFromView(view), u) !== null) return setOrders(u, { kind: 'explore' });
-  // Nothing to do: wait in the port for a transport (or in the nearest city).
-  const home = port ?? nearestOwnCity(view, u, false);
+  // Nothing to do: wait for a transport. With an overseas war, in a port with room (the one it stands in will do), so
+  // that no single port collects every spare army.
+  if (t.overseas) {
+    if (here && cityOnSea(view, here) && queueFor(view, here, u.id) < PORT_QUEUE) return setOrders(u, { kind: 'pickup' });
+    const ride = waitingPort(view, u);
+    if (ride) return at(u, ride) ? setOrders(u, { kind: 'pickup' }) : setOrders(u, { kind: 'goto', target: { x: ride.x, y: ride.y } });
+    if (here) return setOrders(u, { kind: 'pickup' });
+  }
+  // Otherwise (or with every port full, and the army in the field) in the port, or the nearest city.
+  const home = (t.overseas ? null : port) ?? nearestOwnCity(view, u, false);
   if (home && !at(u, home)) {
     const go = goTo(view, u, home);
     if (go) return go;
@@ -511,8 +547,9 @@ function decideArmy(view: PlayerView, u: Unit, port: City | null, t: AiTuning): 
 }
 
 /**
- * Armies left waiting for a ship go back to work once there is a city to take within an easy walk, and those waiting
- * inland, where no ship can ever come, go exploring. Each city is looked at once a turn unless it yields an order.
+ * Armies left waiting for a ship go back to work once there is a city to take within an easy walk; those waiting
+ * inland, where no ship can ever come, go exploring; and those beyond what one port should hold move on to a port with
+ * room. Each city is looked at once a turn unless it yields an order.
  */
 function wakeWaiting(view: PlayerView, memo: AiMemo): SessionCommand | null {
   for (const city of view.myCities) {
@@ -526,6 +563,9 @@ function wakeWaiting(view: PlayerView, memo: AiMemo): SessionCommand | null {
         if (bump(memo, `u${u.id}`)) return setOrders(u, { kind: 'goto', target: target.sq });
       } else if (!cityOnSea(view, city) && findFrontier(pathMapFromView(view), u) !== null) {
         if (bump(memo, `u${u.id}`)) return setOrders(u, { kind: 'explore' });
+      } else if (!cityOnSea(view, city) || queueFor(view, city, u.id) >= PORT_QUEUE) {
+        const ride = waitingPort(view, u);
+        if (ride && !at(ride, city) && bump(memo, `u${u.id}`)) return setOrders(u, { kind: 'goto', target: { x: ride.x, y: ride.y } });
       }
     }
     memo.tries.set(`w${city.id}`, 1);
@@ -611,6 +651,8 @@ function safeApproach(view: PlayerView, u: Unit): SessionCommand | 'hold' | 'non
   }
   return squares.length > 0 ? 'hold' : 'none';
 }
+/** A queue of this many loads or more makes a port worth the longest detour (this many times farther). */
+const FETCH_PULL = 5;
 /** The port with armies waiting that this empty transport should fetch: reachable, not already served, nearest first. */
 function fetchPort(view: PlayerView, u: Unit, t: AiTuning): City | null {
   const dist = reach(view, u);
@@ -623,7 +665,10 @@ function fetchPort(view: PlayerView, u: Unit, t: AiTuning): City | null {
   return view.myCities
     .map((c) => ({ c, d: dist.get(c.y * view.width + c.x) }))
     .filter((p): p is { c: City; d: number } => p.d !== undefined && queue(p.c) >= need && !served(p.c))
-    .sort((a, b) => a.d - b.d || a.c.id - b.c.id)[0]?.c ?? null;
+    // A port that can fill the ship comes before a nearer one that cannot, and a long queue is worth a longer trip.
+    .map((p) => ({ ...p, loads: queue(p.c) / UNIT_STATS.transport.capacity }))
+    .sort((a, b) => Number(b.loads >= 1) - Number(a.loads >= 1)
+      || a.d / Math.min(Math.max(a.loads, 1), FETCH_PULL) - b.d / Math.min(Math.max(b.loads, 1), FETCH_PULL) || a.c.id - b.c.id)[0]?.c ?? null;
 }
 
 function decideTransport(view: PlayerView, u: Unit, t: AiTuning): SessionCommand | null {

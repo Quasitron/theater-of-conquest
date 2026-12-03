@@ -7,6 +7,7 @@ The title screen shows `Version X.Y.Z · build <hash> · <date>` (`src/ui/versio
 
 | Version | Date | What it covers |
 | --- | --- | --- |
+| 0.9.178 | 2026-12-03 | AI: spare armies spread over ports (about 12 each) instead of all collecting in one, transports favour long queues and full loads, and no armies are built during a large surplus. An Airbase no longer shows an order state. |
 | 0.9.177 | 2026-12-03 | Clicking an ally's unit shows it in the side panel, with the stack on its square and what it carries. Allied stacks carry a count badge on the map. |
 | 0.9.176 | 2026-12-03 | Fixed: destroying a unit left its sighting behind (a sunk submarine stayed as a ghost that blocked movement). A splash survivor in a stack is now sighted and named in the log. Rules version 55. |
 | 0.9.175 | 2026-12-03 | Pacific theater rebalanced to four even homes (nationAreas, startCity, mustHave and straits theater options). Fixed: computer armies waiting inland for a transport forever (explorer cap and no wake-up). |
