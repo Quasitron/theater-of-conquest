@@ -200,14 +200,21 @@ export function bombardLabel(chance: number): string {
 }
 
 /**
- * Submarine strike rule: would u attacking oe come as a surprise? Only if the foe's side has nothing that sees submarines (a Destroyer,
- * Cruiser or submarine, or a city) next to the sub, which is just what the player can see from where the sub lies.
+ * Submarine strike rule: would u attacking foe come as a surprise? Only if the foe's side (it or a teammate) cannot see the sub: no
+ * Destroyer, Cruiser or submarine next to it, and no city in sight of it. This follows the engine's sighting rule, as far as the
+ * player knows what is there.
  */
 export function strikeIsSurprise(view: PlayerView, u: Unit, foe: { type: UnitType; owner: PlayerId }): boolean {
   if (!view.rules.submarineStrike || !isStrikeTarget(u.type, foe.type)) return false;
+  // A sub in a city is out of sight, whatever stands nearby.
+  if (view.knownCities.some((c) => c.x === u.x && c.y === u.y)) return true;
   const geometry = geo(view);
-  if (view.enemies.some((e) => e.visibleNow && e.owner === foe.owner && UNIT_STATS[e.type].seesSubs && chebyshev(geometry, u, e) <= 1)) return false;
-  return !view.knownCities.some((c) => c.owner === foe.owner && chebyshev(geometry, u, c) <= 1);
+  const team = view.players.find((p) => p.id === foe.owner)?.team;
+  const onFoeSide = (owner: PlayerId | null) => owner === foe.owner || (team !== undefined && view.players.find((p) => p.id === owner)?.team === team);
+  if (view.enemies.some((e) => e.visibleNow && onFoeSide(e.owner) && UNIT_STATS[e.type].seesSubs && chebyshev(geometry, u, e) <= 1)) return false;
+  // Cities see two squares in the Advanced rules, one otherwise.
+  const citySight = view.rules.advancedUnits ? 2 : 1;
+  return !view.knownCities.some((c) => onFoeSide(c.owner) && chebyshev(geometry, u, c) <= citySight);
 }
 
 /** "Strike (~97%)": a submarine's torpedo attack from the dark. */

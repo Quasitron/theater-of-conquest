@@ -35,7 +35,7 @@ export const HOUSE_RULE_OPTIONS: { key: keyof HouseRules; label: string; hint: s
   {
     key: 'submarineStrike',
     label: 'Submarine strike',
-    hint: "A submarine the enemy cannot see opens its attack on a Transport, Carrier or Battleship with a torpedo salvo that hits 7 times in 10. It sinks a Transport outright; a Carrier or Battleship is damaged and the sub slips one square away unharmed. A miss is a normal fight. A Destroyer, Cruiser, submarine or city next to the sub sees it, and then there is no surprise.",
+    hint: "A submarine the enemy cannot see opens its attack on a Transport, Carrier or Battleship with a torpedo salvo that hits 7 times in 10. It sinks a Transport outright; a Carrier or Battleship is damaged and the sub slips one square away unharmed. A miss is a normal fight. A Destroyer, Cruiser or submarine next to the sub sees it, and so does a city next to it (or 2 squares away with Advanced units), and then there is no surprise.",
   },
   {
     key: 'armorNoRiverCover',
