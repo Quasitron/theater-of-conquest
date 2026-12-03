@@ -4,7 +4,10 @@
 // minNationCities, lakeRank, startNations (the countries a player may start as; by default every country with enough cities),
 // nationOverrides (city name -> country, where today's data disagrees with the history), nationByRegion (country ->
 // state or province -> the country it counts as here), cityZones (a city quota per group of countries, the entry with no
-// `nations` taking all the others; replaces landPerCity, and each start country is first given minNationCities).
+// `nations` taking all the others; replaces landPerCity, and each start country is first given minNationCities),
+// nationAreas (join the places of some countries inside given boxes into one nation), startCity (nation -> the city it
+// starts in, instead of its capital), citySpacing (squares between cities, 3 by default), straits ([lon, lat] squares
+// forced to water so that a real strait stays open), mustHave (city names placed before all others).
 export const THEATERS = [
   {
     id: 'western-europe',
@@ -79,18 +82,39 @@ export const THEATERS = [
     id: 'pacific',
     name: 'The Pacific',
     wars: 'World War II in the Pacific (1941–45): Pearl Harbor, Midway, Guadalcanal, the Philippines and the road to Japan · The Russo-Japanese War (1904–05)',
-    notes: 'The widest theater: Japan, China and the East Indies to Australia, New Zealand and Hawaii, with a thousand islands between and oceans of sea power. Carriers, transports and island hopping decide it.',
+    notes: 'The widest theater, for up to four: Japan, China, the East Indies and Australia each start with about a dozen cities within reach on foot, while the Philippines, Borneo, New Guinea, New Zealand and the island chains out to Hawaii are prizes for the fleets. Carriers, transports and island hopping decide it.',
     bbox: { west: 100, east: 210, south: -42, north: 50 },
     width: 110,
     tileZoom: 4,
     landThreshold: 0.2,
-    landPerCity: 16,
-    minNationCities: 2,
+    minNationCities: 3,
     mountainMean: 1400,
     mountainPeak: 3000,
     roughMean: 800,
     roughPeak: 1800,
-    startNations: ['Japan', 'China', 'Australia', 'Indonesia', 'Philippines', 'United States of America', 'New Zealand', 'Papua New Guinea'],
+    citySpacing: 2,
+    // Four even homes. A transport takes 30 turns to build, so what counts first is the cities each home reaches on foot:
+    // every home landmass gets its own quota, and the other islands are prizes for the fleets.
+    startNations: ['Japan', 'China', 'Australia', 'East Indies'],
+    startCity: { Japan: 'Tokyo', China: 'Wuhan', Australia: 'Sydney', 'East Indies': 'Jakarta' },
+    // Every home gets a few neighbours close by, so that all four get going at the same pace.
+    mustHave: ['Tokyo', 'Wuhan', 'Changsha', 'Nanchang', 'Zhengzhou', 'Sydney', 'Port Macquarie', 'Orange', 'Wagga Wagga', 'Canberra', 'Perth', 'Jakarta', 'Semarang'],
+    straits: [[119.5, 25.5]], // the Taiwan Strait
+    // Sumatra, Java and Malaya, which touch on this grid.
+    nationAreas: [{ name: 'East Indies', from: ['Indonesia', 'Malaysia', 'Singapore'], boxes: [[100, 104.8, -7, 7], [104.8, 116, -10, -5.4]] }],
+    cityZones: [
+      { nations: ['Japan'], cities: 12 },
+      { nations: ['China'], cities: 9 },
+      { nations: ['Australia'], cities: 14 },
+      { nations: ['East Indies'], cities: 12 },
+      // The rest of the Asian mainland, which China can walk to: kept thin.
+      { nations: ['Vietnam', 'Laos', 'Cambodia', 'Thailand', 'Myanmar', 'Mongolia', 'Russia', 'Hong Kong S.A.R.', 'Macau S.A.R'], cities: 1 },
+      { nations: ['North Korea', 'South Korea'], cities: 3 },
+      { nations: ['Taiwan'], cities: 2 },
+      { nations: ['New Zealand', 'Papua New Guinea', 'New Caledonia', 'Solomon Islands', 'Vanuatu', 'Fiji'], cities: 14 },
+      { nations: ['Indonesia', 'Malaysia', 'Brunei', 'East Timor'], cities: 9 },
+      { cities: 18 }, // the Philippines and the ocean islands
+    ],
   },
   {
     id: 'east-asia',

@@ -175,6 +175,8 @@ async function build(t, land50, lakes50, rivers, places, regions) {
   // Cities: the biggest real cities first (capitals before the rest), kept apart, one per land square.
   const cellOf = (lon, lat) => [Math.floor(((lon - west) / (east - west)) * W), Math.floor(((north - lat) / (north - south)) * H)];
   const inside = (i, j) => i >= 0 && j >= 0 && i < W && j < H;
+  // `straits` ([lon, lat]) forces a square to water where the grid is too coarse to keep a real strait open.
+  for (const [lon, lat] of t.straits ?? []) { const [i, j] = cellOf(lon, lat); if (inside(i, j)) land[j * W + i] = 0; }
   const landCells = land.filter(Boolean).length;
   const target = Math.round(landCells / (t.landPerCity ?? 24));
   const candidates = places.features
@@ -186,12 +188,17 @@ async function build(t, land50, lakes50, rivers, places, regions) {
   const taken = new Set();
   const cheb = (a, b) => Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]));
   // A country can be split by state or province (the American Civil War: Union and Confederacy); a single city can be re-assigned by name.
-  const nationOf = (p) => t.nationOverrides?.[p.name] ?? t.nationByRegion?.[p.adm0name]?.[p.adm1name] ?? p.adm0name;
+  // `nationAreas` joins the places of some countries that lie inside given boxes ([west, east, south, north]) into one nation.
+  const within = (p, boxes) => boxes.some(([w, e, s, n]) => p.longitude >= w && p.longitude <= e && p.latitude >= s && p.latitude <= n);
+  const areaOf = (p) => t.nationAreas?.find((a) => a.from.includes(p.adm0name) && within(p, a.boxes))?.name;
+  const nationOf = (p) => t.nationOverrides?.[p.name] ?? areaOf(p) ?? t.nationByRegion?.[p.adm0name]?.[p.adm1name] ?? p.adm0name;
   // With city zones each group of countries has its own quota, and every start country is served first so that none runs short.
   const zoneOf = (nation) => t.cityZones.find((z) => !z.nations || z.nations.includes(nation));
   const inZone = new Map();
   const perNation = new Map();
-  const queued = t.cityZones ? [...candidates.map((p) => [p, true]), ...candidates.map((p) => [p, false])] : candidates.map((p) => [p, false]);
+  // `mustHave` cities (by name) are placed before all others, to give a home near neighbours to take early.
+  const wanted = (t.mustHave ?? []).map((name) => candidates.find((p) => p.name === name) ?? (() => { throw new Error(`no city called ${name}`); })());
+  const queued = [...wanted.map((p) => [p, false]), ...(t.cityZones ? [...candidates.map((p) => [p, true]), ...candidates.map((p) => [p, false])] : candidates.map((p) => [p, false]))];
   const used = new Set();
   for (const [p, first] of queued) {
     if (!t.cityZones && cities.length >= target) break;
@@ -329,7 +336,9 @@ async function build(t, land50, lakes50, rivers, places, regions) {
   const nations = [...byNation.entries()]
     .filter(([name, list]) => (t.startNations ? t.startNations.includes(name) : true) && list.length >= (t.minNationCities ?? 4))
     .map(([name, list]) => {
-      const capital = list.find((i) => cities[i].capital) ?? list.sort((a, b) => cities[b].pop - cities[a].pop)[0];
+      const named = list.find((i) => cities[i].name === t.startCity?.[name]);
+      if (t.startCity?.[name] && named === undefined) throw new Error(`start city ${t.startCity[name]} is not on the map`);
+      const capital = named ?? list.find((i) => cities[i].capital) ?? list.sort((a, b) => cities[b].pop - cities[a].pop)[0];
       return { name, cities: list.length, start: capital };
     })
     .sort((a, b) => b.cities - a.cities);

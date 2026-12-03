@@ -84,19 +84,16 @@
   "id": "pacific",
   "name": "The Pacific",
   "wars": "World War II in the Pacific (1941–45): Pearl Harbor, Midway, Guadalcanal, the Philippines and the road to Japan · The Russo-Japanese War (1904–05)",
-  "notes": "The widest theater: Japan, China and the East Indies to Australia, New Zealand and Hawaii, with a thousand islands between and oceans of sea power. Carriers, transports and island hopping decide it.",
+  "notes": "The widest theater, for up to four: Japan, China, the East Indies and Australia each start with about a dozen cities within reach on foot, while the Philippines, Borneo, New Guinea, New Zealand and the island chains out to Hawaii are prizes for the fleets. Carriers, transports and island hopping decide it.",
   "width": 110,
   "height": 92,
   "wrap": false,
-  "cities": 125,
+  "cities": 87,
   "nations": [
-   "China",
-   "Indonesia",
    "Australia",
    "Japan",
-   "Philippines",
-   "Papua New Guinea",
-   "New Zealand"
+   "East Indies",
+   "China"
   ]
  },
  {
