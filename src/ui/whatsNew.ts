@@ -16,6 +16,13 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: 'pacific-balanced',
+    version: '0.9.175',
+    date: '2026-12-03',
+    title: 'The Pacific, rebalanced',
+    text: ['The Pacific is now a four-player theater: Japan, China, the East Indies and Australia. Each starts with about a dozen cities it can take on foot before its first transport is built.', 'The Philippines, Borneo, New Guinea, New Zealand and the islands are neutral prizes for the fleets, and the Taiwan Strait is open water. Pacific games already saved keep their old map.', 'Fixed: computer armies could sit in an inland city waiting for a ship that would never come. They now march or explore.'],
+  },
+  {
     id: 'computer-overseas',
     version: '0.9.174',
     date: '2026-12-02',

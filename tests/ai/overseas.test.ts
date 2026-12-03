@@ -117,6 +117,23 @@ describe('the war overseas', () => {
     expect(nextAction(v, memo)).toMatchObject({ type: 'setOrders', unitId: armies[4].id });
   });
 
+  it('puts armies that are waiting for a ship back to work when a city is within an easy walk', () => {
+    const s = game(['*########*', '##########'], [1, null]);
+    const a = addUnit(s, 'army', 1, 0, 0, { orders: { kind: 'pickup' } });
+    expect(orderFor(s, a.id, 'normal')).toMatchObject({ unitId: a.id, orders: { kind: 'goto' } });
+  });
+
+  it('lets any number of armies explore when there is nothing to march on', () => {
+    const s = game(['*' + '#'.repeat(38) + '*', '#'.repeat(40)], [1, null]);
+    s.fog[1].explored.fill(0);
+    for (let y = 0; y < 2; y++) for (let x = 0; x < 12; x++) s.fog[1].explored[y * 40 + x] = 1;
+    for (let i = 0; i < 6; i++) addUnit(s, 'army', 1, 2 + i, 0, { orders: { kind: 'explore' } });
+    const idle = addUnit(s, 'army', 1, 8, 1);
+    const waiting = addUnit(s, 'army', 1, 0, 0, { orders: { kind: 'pickup' } });
+    expect(orderFor(s, idle.id, 'normal')).toMatchObject({ orders: { kind: 'explore' } });
+    expect(orderFor(s, waiting.id, 'normal')).toMatchObject({ orders: { kind: 'explore' } });
+  });
+
   it('hunts an invader near its cities (Hard)', () => {
     const s = game(['*########*', '##########'], [1, 0]);
     const a = addUnit(s, 'army', 1, 1, 0);

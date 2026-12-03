@@ -499,8 +499,8 @@ function decideArmy(view: PlayerView, u: Unit, port: City | null, t: AiTuning): 
   }
   // March on the nearest foreign city we can reach on foot.
   if (target) return setOrders(u, { kind: 'goto', target: target.sq });
-  // Uncover more of the map.
-  if (mayExplore && findFrontier(pathMapFromView(view), u) !== null) return setOrders(u, { kind: 'explore' });
+  // Uncover more of the map. With nothing to march on and no ship to wait for, this is open to any number of armies.
+  if (findFrontier(pathMapFromView(view), u) !== null) return setOrders(u, { kind: 'explore' });
   // Nothing to do: wait in the port for a transport (or in the nearest city).
   const home = port ?? nearestOwnCity(view, u, false);
   if (home && !at(u, home)) {
@@ -508,6 +508,29 @@ function decideArmy(view: PlayerView, u: Unit, port: City | null, t: AiTuning): 
     if (go) return go;
   }
   return setOrders(u, { kind: 'pickup' });
+}
+
+/**
+ * Armies left waiting for a ship go back to work once there is a city to take within an easy walk, and those waiting
+ * inland, where no ship can ever come, go exploring. Each city is looked at once a turn unless it yields an order.
+ */
+function wakeWaiting(view: PlayerView, memo: AiMemo): SessionCommand | null {
+  for (const city of view.myCities) {
+    if (memo.tries.has(`w${city.id}`) || threatened(view, city)) continue;
+    const u = landArmies(view).find((a) => a.orders?.kind === 'pickup' && a.movesLeft > 0 && at(a, city)
+      && (memo.tries.get(`u${a.id}`) ?? 0) < MAX_TRIES);
+    if (u) {
+      const target = armyTarget(view, u);
+      const march = target ? reach(view, u).get(target.sq.y * view.width + target.sq.x) ?? Infinity : Infinity;
+      if (target && march <= FAR_MARCH && !embarkation(view, u, target, memo.tuning)) {
+        if (bump(memo, `u${u.id}`)) return setOrders(u, { kind: 'goto', target: target.sq });
+      } else if (!cityOnSea(view, city) && findFrontier(pathMapFromView(view), u) !== null) {
+        if (bump(memo, `u${u.id}`)) return setOrders(u, { kind: 'explore' });
+      }
+    }
+    memo.tries.set(`w${city.id}`, 1);
+  }
+  return null;
 }
 
 /** A transport keeps this far from an enemy warship seen within the last few turns (its move plus its reach to attack). */
@@ -1208,8 +1231,10 @@ export function nextAction(view: PlayerView, memo: AiMemo): SessionCommand | nul
     for (const u of exploring.slice(exploreCap(view))) {
       if (u.movesLeft <= 0 || (memo.tries.get(`u${u.id}`) ?? 0) >= MAX_TRIES) continue;
       const cmd = decideArmy(view, u, port, memo.tuning);
-      if (cmd && bump(memo, `u${u.id}`)) return cmd;
+      if (cmd && !(cmd.type === 'setOrders' && cmd.orders?.kind === 'explore') && bump(memo, `u${u.id}`)) return cmd;
     }
+    const wake = wakeWaiting(view, memo);
+    if (wake) return wake;
     // Warships keeping watch are sent to sea war once they can be spared.
     const watching = view.myUnits
       .filter((u) => isWarship(u.type) && u.movesLeft > 0 && u.damage === 0 && u.carriedBy === null

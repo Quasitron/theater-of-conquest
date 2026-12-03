@@ -184,7 +184,7 @@ export function buildManual(): ManualSection[] {
       id: 'theaters',
       title: 'Historical theaters',
       paragraphs: [
-        'Instead of a random map you can fight on a real one: Western Europe, the Pacific, the Eastern Front and more. Each theater lists the countries that start there. Choose your country on the New Game screen, or leave it on Random. The other players are given the remaining countries; each starts in its own capital or biggest city, and the cities of countries nobody plays start neutral.',
+        'Instead of a random map you can fight on a real one: Western Europe, the Pacific, the Eastern Front and more. Each theater lists the countries that start there. Choose your country on the New Game screen, or leave it on Random. The other players are given the remaining countries; each starts in a home city of its own, and the cities of countries nobody plays start neutral.',
         'The start of a country nobody chose stays hidden until the game begins.',
       ],
     },
