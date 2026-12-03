@@ -20,7 +20,7 @@ export function groundUnder(view: PlayerView, u: Pick<Unit, 'type' | 'x' | 'y'> 
  * Where a unit is, for its panel: the city's name or the kind of ground (or sea), then the square's coordinates, and the
  * carrier it is aboard, if any. "Reykjavik (41,3)", "Forest (40,2)", "Sea (38,2) aboard 1187th Transport".
  */
-export function locationText(view: PlayerView, u: Unit): string {
+export function locationText(view: PlayerView, u: Pick<Unit, 'x' | 'y' | 'carriedBy'>): string {
   const i = u.y * view.width + u.x;
   const city = view.knownCities.find((c) => c.x === u.x && c.y === u.y);
   const relief = view.relief?.[i];

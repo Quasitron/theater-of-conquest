@@ -20,7 +20,7 @@ export const WHATS_NEW: WhatsNewEntry[] = [
     version: '0.9.177',
     date: '2026-12-03',
     title: 'A look at your allies',
-    text: ['Click a teammate\'s unit to see what it is, everything standing on that square, and what its transports are carrying.', 'Allied stacks now show a count badge on the map. With a unit of yours selected, the click is still an order wherever that unit can go; press Esc first to look instead.'],
+    text: ['Click a teammate\'s unit to see what it is, where it is, everything standing on that square, and what its transports are carrying. A frame on the map marks the one you clicked.', 'Allied stacks now show a count badge on the map. With a unit of yours selected, the click is still an order wherever that unit can go; press Esc first to look instead.'],
   },
   {
     id: 'sunk-sub-ghost',
