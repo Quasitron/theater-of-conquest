@@ -76,4 +76,5 @@ units rule on, older games replay differently; older saves load from their saved
 // 53: a unit needs a move left to board any carrier (Load or on departure); boarding at an Airbase no longer uses it.
 // 54: Sentry is always a garrison, carriers take only units with no orders or Wait for Pickup (the Sentried armies stay as garrison rule is gone).
 // 55: destroying a unit clears the destroyer's side's sighting of it, and a splash that hurts a unit sights it.
-export const RULES_VERSION = 55;
+// 56: a unit remembers whether it is heading west, and sightings of it show that.
+export const RULES_VERSION = 56;

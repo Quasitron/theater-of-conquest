@@ -24,6 +24,11 @@ export function relocate(s: GameState, u: Unit, to: Pos, events: GameEvent[], ba
   const leaving = cityAt(s, from.x, from.y);
   u.x = to.x;
   u.y = to.y;
+  // Which way it is heading, for its picture. Across the seam of a wrapping map the short way round counts.
+  let dx = to.x - from.x;
+  if (s.wrap && Math.abs(dx) > s.width / 2) dx -= Math.sign(dx) * s.width;
+  if (dx < 0) u.west = true;
+  else if (dx > 0) delete u.west;
   u.unloadNextTurn = false;
   delete u.hunted; // a spy that moves has got away from the manhunt
   for (const c of cargoOf(s, u)) {

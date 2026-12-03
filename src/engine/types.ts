@@ -43,6 +43,8 @@ export interface Unit {
   name: string | null;
   /** Consecutive turns an order has been blocked (used by explore/goto retry logic). */
   blockedTurns: number;
+  /** Its last move to one side was westward, so its picture faces that way (absent: east). Moves straight up or down keep it. */
+  west?: boolean;
   /** A spy whose revolt failed but got away: the id of the city where the manhunt is on (cleared when it moves). */
   hunted?: number;
   /** An Airbase's standing routes: units that arrive at it with no orders are sent on (see CityRoute). */
@@ -169,6 +171,8 @@ export interface LastSeen {
   turnSeen: number;
   /** Its promotion rank when seen (only set when above 0). */
   rank?: number;
+  /** It was heading west when seen. */
+  west?: boolean;
 }
 
 export interface PlayerFog {

@@ -20,6 +20,8 @@ export interface EnemyMarker {
   visibleNow: boolean;
   /** Its promotion rank when last seen (only set when above 0). */
   rank?: number;
+  /** It was heading west when last seen. */
+  west?: boolean;
 }
 
 export interface PlayerView {
@@ -47,7 +49,7 @@ export interface PlayerView {
   /** The other players on my team. Their cities and units are shared with me, and never enemies. */
   allies: PlayerId[];
   /** Units of my allies out in the open (those inside a city show with the city). */
-  allyUnits: { id: number; type: UnitType; owner: PlayerId; x: number; y: number; rank?: number; /** What it carries (only set when it carries something). */ cargo?: UnitType[] }[];
+  allyUnits: { id: number; type: UnitType; owner: PlayerId; x: number; y: number; rank?: number; west?: boolean; /** What it carries (only set when it carries something). */ cargo?: UnitType[] }[];
   myUnits: Unit[];
   myCities: City[];
   /** `damage` is the city's hits taken (city strength rule only; 0 otherwise). */
@@ -106,7 +108,7 @@ export function getPlayerView(s: GameState, me: PlayerId): PlayerView {
       .filter((u) => u.owner !== me && u.carriedBy === null && areFriendly(s, u.owner, me) && !s.cities.some((c) => c.x === u.x && c.y === u.y))
       .map((u) => {
         const cargo = s.units.filter((c) => c.carriedBy === u.id).map((c) => c.type);
-        return { id: u.id, type: u.type, owner: u.owner, x: u.x, y: u.y, ...(rankOf(u.wins, u.type) > 0 ? { rank: rankOf(u.wins, u.type) } : {}), ...(cargo.length > 0 ? { cargo } : {}) };
+        return { id: u.id, type: u.type, owner: u.owner, x: u.x, y: u.y, ...(rankOf(u.wins, u.type) > 0 ? { rank: rankOf(u.wins, u.type) } : {}), ...(u.west ? { west: true } : {}), ...(cargo.length > 0 ? { cargo } : {}) };
       }),
     myUnits: structuredClone(s.units.filter((u) => u.owner === me)),
     myCities: structuredClone(s.cities.filter((c) => c.owner === me)),
@@ -118,7 +120,7 @@ export function getPlayerView(s: GameState, me: PlayerId): PlayerView {
       .map((e, markerId) => {
         const u = s.units.find((x) => x.id === e.unitId);
         const visibleNow = !!u && u.x === e.x && u.y === e.y && canPlayerSeeUnit(s, me, u);
-        return { markerId, type: e.type, owner: e.owner, x: e.x, y: e.y, turnSeen: e.turnSeen, visibleNow, ...(e.rank ? { rank: e.rank } : {}) };
+        return { markerId, type: e.type, owner: e.owner, x: e.x, y: e.y, turnSeen: e.turnSeen, visibleNow, ...(e.rank ? { rank: e.rank } : {}), ...(e.west ? { west: true } : {}) };
       }),
     stats: structuredClone(s.stats?.[me] ?? emptyStats()),
     cityless: s.players

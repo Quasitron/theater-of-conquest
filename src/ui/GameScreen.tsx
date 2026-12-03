@@ -28,7 +28,6 @@ import { NewsNotice } from './NewsNotice';
 import { cityThreatened } from '../engine/orders';
 import { stackCountOf, stackLimitOf } from '../engine/query';
 import { spyHeadlines, type NewsItem } from './spyNews';
-import { unitsHeadingLeft } from './unitIcons';
 import { builtThisTurn, nextReadyAfter, readyUnits, reportQueue, threatOf, type NearHint, type ProductionReportItem } from './cycle';
 import { describeEvent } from './describe';
 import { downloadSave } from './exportFile';
@@ -1650,7 +1649,6 @@ export function GameScreen({ session, onQuit }: Props) {
   const sightings = useMemo(() => recentSightings(view, names), [view]);
   const sentries = useMemo(() => sentryLines(view), [view]);
   // Which way each of your units last moved, so a ship or aircraft picture can face the way it is going.
-  const headingLeft = useMemo(() => unitsHeadingLeft(session.log(view.me), view.width, view.wrap, view.me), [view]);
   /** Centers the map on a square from a report and flashes it for a few seconds. */
   const pendingFights = replay ? replay.steps.slice(replay.index + (playedStep >= replay.index ? 1 : 0)) : undefined;
   const showAt = (p: Pos, fight?: Fight) => {
@@ -1803,7 +1801,7 @@ export function GameScreen({ session, onQuit }: Props) {
           onSquare={onSquare} onDouble={onDouble} onHover={onHover} onContext={onContext}
           activeId={playing ? selectedUnit?.id ?? null : null} blinkActive={playing}
           path={preview?.path ?? null} pathOk={preview?.ok ?? true} pathLabel={preview?.label ?? null} pathTarget={preview ? hover : null}
-          route={route?.path ?? null} routeLabel={route?.label ?? null} patrols={patrols} productionMap={prodMap} flash={flash} sightings={newSightings} fx={fx} glide={glide} pending={pendingFights} headingLeft={headingLeft} cityRoutes={cityRoutes} ferryRoutes={ferryRoutes} attack={attack} landing={landing}
+          route={route?.path ?? null} routeLabel={route?.label ?? null} patrols={patrols} productionMap={prodMap} flash={flash} sightings={newSightings} fx={fx} glide={glide} pending={pendingFights} cityRoutes={cityRoutes} ferryRoutes={ferryRoutes} attack={attack} landing={landing}
           onZoom={() => { fitOf(view.me).auto = false; }}
           boxMode={playing && group?.step === 'box'} groupBox={groupBox} onBox={setGroupBox} onBoxDone={onBoxDone}
         />

@@ -1,5 +1,4 @@
-import type { PlayerId, UnitType } from '../engine';
-import type { LogEntry } from '../app/session';
+import type { UnitType } from '../engine';
 
 /**
  * Picture icons for units on the map (public/art/units/<type>.webp, made by tools/make-unit-icons.ps1). A unit with
@@ -73,21 +72,3 @@ export function iconImage(type: UnitType): HTMLImageElement | null {
 
 /** The city skyline picture (public/art/units/city.webp) once it has loaded, else null. */
 export const cityImage = (): HTMLImageElement | null => loaded('/art/units/city.webp');
-
-/**
- * The ids of the player's units whose last move was to the left (the shorter way round on a wrapping map). Units that
- * have not moved, or last moved right, face right. The log only holds this session's events, so after a reload every
- * unit faces right until it moves.
- */
-export function unitsHeadingLeft(entries: readonly LogEntry[], width: number, wrap: boolean, me: PlayerId): Set<number> {
-  void me; // the log is already the player's own view
-  const left = new Set<number>();
-  for (const { event: e } of entries) {
-    if (e.type !== 'unitMoved') continue;
-    let dx = e.to.x - e.from.x;
-    if (wrap && Math.abs(dx) > width / 2) dx -= Math.sign(dx) * width;
-    if (dx < 0) left.add(e.unitId);
-    else if (dx > 0) left.delete(e.unitId);
-  }
-  return left;
-}
