@@ -41,8 +41,6 @@ interface Props {
   glide?: { unitId: number; type: UnitType; points: Pos[]; start: number; duration: number } | null;
   /** Fights of a replay still to come, drawn as they were before the fight. */
   pending?: Fight[];
-  /** Own units heading left, so their pictures are mirrored. */
-  headingLeft?: ReadonlySet<number>;
   cityRoutes?: { from: Pos; to: Pos; types: UnitType[] }[];
   ferryRoutes?: { from: Pos; to: Pos; paused: boolean; air?: boolean }[];
   attack: { at: Pos; label: string } | null;
@@ -119,7 +117,7 @@ export function MapCanvas(p: Props) {
       route: p.route, routeLabel: p.routeLabel, patrols: p.patrols, productionMap: p.productionMap, flash: p.flash, sightings: p.sightings,
       fx: p.fx?.map((a) => ({ fight: a.fight, age: performance.now() - a.start, duration: a.duration })),
       glide: p.glide ? { unitId: p.glide.unitId, type: p.glide.type, points: p.glide.points, age: performance.now() - p.glide.start, duration: p.glide.duration } : null,
-      pending: p.pending, headingLeft: p.headingLeft, cityRoutes: p.cityRoutes, ferryRoutes: p.ferryRoutes, attack: p.attack, landing: p.landing,
+      pending: p.pending, cityRoutes: p.cityRoutes, ferryRoutes: p.ferryRoutes, attack: p.attack, landing: p.landing,
       groupBox: p.groupBox,
     });
   });

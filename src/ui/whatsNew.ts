@@ -16,6 +16,13 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: 'unit-heading',
+    version: '0.9.179',
+    date: '2026-12-03',
+    title: 'See which way they are heading',
+    text: ['Unit pictures now face the way they last moved, east or west, for your allies and for enemies you sight as well as for your own units, and they stay that way after reloading.', 'A unit that goes straight north or south keeps facing as before. In a saved game, units face east until they next move.'],
+  },
+  {
     id: 'ai-port-queues',
     version: '0.9.178',
     date: '2026-12-03',

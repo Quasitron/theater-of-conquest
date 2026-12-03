@@ -47,8 +47,6 @@ export interface DrawOptions {
   fx?: { fight: Fight; age: number; duration: number }[];
   /** An own unit gliding along the squares it has just moved through (after an order); the real unit waits at the end until it is over. */
   glide?: { unitId: number; type: UnitType; points: Pos[]; age: number; duration: number } | null;
-  /** Ids of own units heading left (see unitsHeadingLeft), so their pictures are mirrored; others face right. */
-  headingLeft?: ReadonlySet<number>;
   /** Fights of a replay still to come: their units are drawn as they were before the fight, so none vanishes early. */
   pending?: Fight[];
   /** The box being dragged in Group mode, drawn as a yellow rectangle. */
@@ -448,7 +446,7 @@ export function drawMap(ctx: CanvasRenderingContext2D, o: DrawOptions): void {
   /** The unit whose glyph and alpha represent u on the map. */
   const face = (u: Unit): Unit => (activeCargo && u.id === activeCarrier ? activeCargo : u);
   const blinking = (u: Unit) => u.id === o.activeId || u.id === activeCarrier;
-  const left = (u: Unit) => o.headingLeft?.has(u.id) ?? false;
+  const left = (u: Unit) => u.west ?? false;
   const ownAlpha = (u: Unit) => (blinking(u) && !o.blinkOn ? 0.25 : face(u).movesLeft > 0 ? 1 : 0.6);
 
   // Enemy markers (fade with age).
@@ -492,7 +490,7 @@ export function drawMap(ctx: CanvasRenderingContext2D, o: DrawOptions): void {
     const key = `${e.x},${e.y},${e.visibleNow}`;
     each((mx, my, sx, sy) => {
       if (mx === e.x && my === e.y && !hidden(mx, my)) {
-        unitMark(sx, sy, colors[e.owner], e.type, alpha, 1, 0.5, 0.5, false, e.rank ?? 0);
+        unitMark(sx, sy, colors[e.owner], e.type, alpha, 1, 0.5, 0.5, e.west ?? false, e.rank ?? 0);
         const n = foeCount.get(key) ?? 1;
         // An enemy Airbase is not counted among the units on its square.
         const onBase = view.enemies.some((b) => b.type === 'airbase' && `${b.x},${b.y},${b.visibleNow}` === key);
@@ -504,7 +502,7 @@ export function drawMap(ctx: CanvasRenderingContext2D, o: DrawOptions): void {
   // Allies' units in the open, always known (allies share their sight).
   for (const a of showUnits ? view.allyUnits : []) {
     each((mx, my, sx, sy) => {
-      if (mx === a.x && my === a.y && !hidden(mx, my)) unitMark(sx, sy, colors[a.owner], a.type, 1, 1, 0.5, 0.5, false, a.rank ?? 0);
+      if (mx === a.x && my === a.y && !hidden(mx, my)) unitMark(sx, sy, colors[a.owner], a.type, 1, 1, 0.5, 0.5, a.west ?? false, a.rank ?? 0);
     });
   }
   // An allied stack carries a count badge, like any other. Where a unit of yours shares the square, your own badge counts them.

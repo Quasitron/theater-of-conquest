@@ -10,7 +10,7 @@ import { UNIT_GLYPH } from './colors';
 import { airbaseCounts, cargoAndPatrols, cargoLoad, cargoSummary, cityIsCoastal, groundUnder, locationText, patrolsFrom } from './labels';
 import { HealthBar, StatBar } from './UnitInfo';
 import { blur } from './blur';
-import { UNIT_ICONS } from './unitIcons';
+import { UNIT_ICONS, iconFlipped } from './unitIcons';
 import { Chevrons } from './Chevrons';
 import { Flag } from './Flag';
 
@@ -48,11 +48,11 @@ function ScrollPanel({ children }: { children: ComponentChildren }) {
 }
 
 /** The unit's (or city's) picture in your colour, at the top right of the panel; nothing if it has no picture. */
-function Picture({ src, color }: { src: string | undefined; color: string }) {
+function Picture({ src, color, flip }: { src: string | undefined; color: string; /** Heading west: mirrored, as on the map. */ flip?: boolean }) {
   if (!src) return null;
   return (
     <div class="unit-pic" style={{ borderColor: color }}>
-      <img src={src} alt="" />
+      <img src={src} alt="" style={flip ? { transform: 'scaleX(-1)' } : undefined} />
     </div>
   );
 }
@@ -103,7 +103,7 @@ function UnitDetails({ u, view, onAction, onSelectUnit, onBaseRoutes, myColor }:
   return (
     <div>
       <div class="unit-head">
-      <Picture src={UNIT_ICONS[u.type]?.src} color={myColor} />
+      <Picture src={UNIT_ICONS[u.type]?.src} color={myColor} flip={iconFlipped(u.type, !!u.west)} />
       <h3><span class="glyph owned" style={{ background: myColor }}>{UNIT_GLYPH[u.type]}</span> {unitDisplayName(u)}<Chevrons rank={rankOf(u.wins, u.type)} /></h3>
       {view.rules.promotions && st.promotes && <p>Rank: {RANK_NAMES[rankOf(u.wins, u.type)]}{u.wins ? ` (${u.wins} win${u.wins === 1 ? '' : 's'})` : ''}</p>}
       {u.type !== 'airbase' && <p>Orders: {ordersText(view, u)}</p>}
@@ -245,7 +245,7 @@ function SidePanelView({ view, selection, onSelectUnit, onSelectEnemy, onSelectA
     const stack = view.allyUnits.filter((x) => x.x === a.x && x.y === a.y);
     return (
       <ScrollPanel>
-        <Picture src={UNIT_ICONS[a.type]?.src} color={allyColor} />
+        <Picture src={UNIT_ICONS[a.type]?.src} color={allyColor} flip={iconFlipped(a.type, !!a.west)} />
         <h3><span class="glyph owned" style={{ background: allyColor }}>{UNIT_GLYPH[a.type]}</span> {UNIT_STATS[a.type].name}<Chevrons rank={a.rank ?? 0} /></h3>
         <p><Flag name={view.players[a.owner].name} /> {view.players[a.owner].name} (ally)</p>
         <p>Location: {locationText(view, { ...a, carriedBy: null })}</p>
@@ -276,7 +276,7 @@ function SidePanelView({ view, selection, onSelectUnit, onSelectEnemy, onSelectA
     const stack = view.enemies.filter((x) => x.x === e.x && x.y === e.y && x.visibleNow === e.visibleNow);
     return (
       <ScrollPanel>
-        <Picture src={UNIT_ICONS[e.type]?.src} color={enemyColor} />
+        <Picture src={UNIT_ICONS[e.type]?.src} color={enemyColor} flip={iconFlipped(e.type, !!e.west)} />
         <h3><span class="glyph owned" style={{ background: enemyColor }}>{UNIT_GLYPH[e.type]}</span> {UNIT_STATS[e.type].name}<Chevrons rank={e.rank ?? 0} /></h3>
         <p><Flag name={view.players[e.owner].name} /> {view.players[e.owner].name}</p>
         <p>{seen}</p>

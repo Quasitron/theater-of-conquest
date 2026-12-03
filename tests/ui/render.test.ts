@@ -386,7 +386,10 @@ describe('unit pictures on the map', () => {
     const d = addUnit(s, 'destroyer', 0, 1, 1); // the destroyer picture faces right
     const f = addUnit(s, 'fighter', 0, 2, 1, { fuel: 20 }); // the fighter picture faces right too
     const army = addUnit(s, 'army', 0, 0, 1); // the army picture faces right
-    const flips = (left: number[]) => paint(s, 40, { headingLeft: new Set(left) }).flips;
+    const flips = (left: number[]) => {
+      for (const u of s.units) u.west = left.includes(u.id);
+      return paint(s, 40).flips;
+    };
     expect(flips([])).toBe(0); // every picture faces right and every unit heads right
     expect(flips([d.id])).toBe(1); // the destroyer heads left, so it is mirrored
     expect(flips([f.id, d.id])).toBe(2); // so is the fighter
