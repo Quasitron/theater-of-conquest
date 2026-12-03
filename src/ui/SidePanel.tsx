@@ -248,7 +248,7 @@ function SidePanelView({ view, selection, onSelectUnit, onSelectEnemy, onSelectA
         <Picture src={UNIT_ICONS[a.type]?.src} color={allyColor} />
         <h3><span class="glyph owned" style={{ background: allyColor }}>{UNIT_GLYPH[a.type]}</span> {UNIT_STATS[a.type].name}<Chevrons rank={a.rank ?? 0} /></h3>
         <p><Flag name={view.players[a.owner].name} /> {view.players[a.owner].name} (ally)</p>
-        {groundUnder(view, a) && <p>Terrain: {groundUnder(view, a)}</p>}
+        <p>Location: {locationText(view, { ...a, carriedBy: null })}</p>
         {UNIT_STATS[a.type].carries.length > 0 && <p>Carrying: {allyLoad(a) || 'nothing'}</p>}
         {stack.length > 1 && (
           <div class="square-units">

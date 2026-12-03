@@ -282,7 +282,8 @@ export function GameScreen({ session, onQuit }: Props) {
 
   const selectedUnit = selection?.kind === 'unit' ? view.myUnits.find((u) => u.id === selection.id) ?? null : null;
   const selectedPos: Pos | null =
-    selectedUnit ?? (selection?.kind === 'city' ? view.knownCities.find((c) => c.id === selection.id) ?? null : null);
+    selectedUnit ?? (selection?.kind === 'city' ? view.knownCities.find((c) => c.id === selection.id) ?? null
+      : selection?.kind === 'ally' ? view.allyUnits.find((a) => a.id === selection.id) ?? null : null);
   const playing = session.phase === 'playing';
   const openCityObj = playing && cityOpen !== null ? view.myCities.find((c) => c.id === cityOpen) ?? null : null;
   const report = playing && !openCityObj ? reports[reportIdx] ?? null : null;
