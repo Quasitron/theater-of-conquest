@@ -48,6 +48,13 @@ function installedApp(): boolean {
   }
 }
 
+/** iPhone and iPad web apps cannot close themselves (window.close does nothing there), so they get no Quit button. */
+export function canQuitApp(nav: { userAgent: string; maxTouchPoints: number }): boolean {
+  // An iPad asks for desktop sites, so it calls itself a Macintosh; only its touch screen gives it away.
+  const ios = /iPad|iPhone|iPod/.test(nav.userAgent) || (nav.userAgent.includes('Macintosh') && nav.maxTouchPoints > 1);
+  return !ios;
+}
+
 function artFills(): boolean {
   const menu = Math.min(420, window.innerWidth * 0.4);
   return (window.innerWidth - menu) / window.innerHeight >= 0.95;
@@ -223,7 +230,7 @@ export function TitleScreen({ store, onStart }: Props) {
               <button onClick={() => setManualOpen(true)}>Manual</button>
               <WhatsNewButton news={news} />
               <button onClick={() => setSoundOpen(true)}>Settings</button>
-              {installedApp() && <button onClick={() => window.close()}>Quit</button>}
+              {installedApp() && canQuitApp(navigator) && <button onClick={() => window.close()}>Quit</button>}
             </div>
           </section>
         )}
