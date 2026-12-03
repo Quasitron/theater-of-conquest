@@ -1,6 +1,6 @@
 import type { City, DestroyReason, GameEvent, GameState, PlayerId, Unit, UnitType } from './types';
 import { UNIT_STATS, cargoCapacity, cargoUsed, hostHasRoom } from './units';
-import { areFriendly } from './relations';
+import { areFriendly, teammatesOf } from './relations';
 import { recordDestroyed } from './stats';
 
 export function unitById(s: GameState, id: number): Unit | undefined {
@@ -83,6 +83,9 @@ export function destroyUnit(
   for (const c of cargoOf(s, u)) destroyUnit(s, c, 'cargoLost', events, killer);
   recordDestroyed(s, u.owner, u.type, reason, killer);
   s.units = s.units.filter((x) => x !== u);
+  // Whoever destroyed it knows it is gone, so their side's sighting of it goes too. Sight alone cannot always clear it:
+  // a Bomber that sinks a submarine cannot see submarines, and would be left with a ghost it could not move through.
+  if (killer !== undefined && killer !== null) for (const p of [killer, ...teammatesOf(s, killer)]) delete s.fog[p].lastSeen[u.id];
   events.push({ type: 'unitDestroyed', unitId: u.id, owner: u.owner, unitType: u.type, reason });
 }
 
