@@ -416,7 +416,8 @@ export function drawMap(ctx: CanvasRenderingContext2D, o: DrawOptions): void {
   /** A unit on sentry: a small dark tag with a pale "z" at the bottom edge of its frame (cx, cy = centre of the frame). */
   const sentryTag = (u: Unit, cx: number, cy: number, scale: number, alpha: number) => {
     const waiting = u.orders?.kind === 'pickup';
-    if ((u.orders?.kind !== 'sentry' && !waiting) || t * scale < ICON_MIN_TILE) return;
+    // An Airbase is a place, like a city: it shows no state.
+    if (u.type === 'airbase' || (u.orders?.kind !== 'sentry' && !waiting) || t * scale < ICON_MIN_TILE) return;
     const size = t * scale;
     // Sized from the full tile even on the smaller city-stack picture, so it stays readable.
     const big = t * Math.max(scale, 0.8);

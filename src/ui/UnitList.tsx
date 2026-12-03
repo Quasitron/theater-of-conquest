@@ -56,7 +56,7 @@ export function UnitList({ view, onSelect, onClose }: Props) {
                   <span class="glyph">{UNIT_GLYPH[u.type]}</span> {unitDisplayName(u)}<Chevrons rank={rankOf(u.wins, u.type)} />
                 </button>
                 <span class="muted">
-                  {whereIs(view, u)} · {ordersText(view, u)}
+                  {whereIs(view, u)}{u.type !== 'airbase' && ` · ${ordersText(view, u)}`}
                   {UNIT_STATS[u.type].carries.length > 0 && ` · ${cargoAndPatrols(cargoUsed(view.myUnits.filter((c) => c.carriedBy === u.id)), cargoCapacity(u), patrolsFrom(view.myUnits, u).length, u.type)}`}
                 </span>
               </li>

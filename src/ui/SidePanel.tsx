@@ -106,11 +106,11 @@ function UnitDetails({ u, view, onAction, onSelectUnit, onBaseRoutes, myColor }:
       <Picture src={UNIT_ICONS[u.type]?.src} color={myColor} />
       <h3><span class="glyph owned" style={{ background: myColor }}>{UNIT_GLYPH[u.type]}</span> {unitDisplayName(u)}<Chevrons rank={rankOf(u.wins, u.type)} /></h3>
       {view.rules.promotions && st.promotes && <p>Rank: {RANK_NAMES[rankOf(u.wins, u.type)]}{u.wins ? ` (${u.wins} win${u.wins === 1 ? '' : 's'})` : ''}</p>}
-      <p>Orders: {ordersText(view, u)}</p>
+      {u.type !== 'airbase' && <p>Orders: {ordersText(view, u)}</p>}
       <p>Location: {locationText(view, u)}</p>
       {u.hunted !== undefined && <p class="crippled-tag">Manhunt on in this city: move out!</p>}
       <HealthBar u={u} />
-      <StatBar label="Moves" value={u.movesLeft} max={st.move} kind="moves" />
+      {u.type !== 'airbase' && <StatBar label="Moves" value={u.movesLeft} max={st.move} kind="moves" />}
       {u.fuel !== null && st.range !== null && <StatBar label="Fuel" value={u.fuel} max={st.range} kind="fuel" low={u.fuel <= Math.ceil(st.range / 4)} />}
       {listCargo && st.carries.length > 0 && cargo.length === 0 && away.length === 0 && <p>{cargoLoad(0, cargoCapacity(u))}</p>}
       {listCargo && (cargo.length > 0 || away.length > 0) && (
@@ -153,7 +153,7 @@ function UnitDetails({ u, view, onAction, onSelectUnit, onBaseRoutes, myColor }:
             {mine.map((o) => (
               <li key={o.id}>
                 <button class={o.id === u.id ? 'current' : ''} aria-current={o.id === u.id} onClick={(e) => { blur(e); onSelectUnit(o.id); }}>
-                  {unitDisplayName(o)} · {ordersText(view, o)} ({o.movesLeft})
+                  {unitDisplayName(o)}{o.type !== 'airbase' && ` · ${ordersText(view, o)} (${o.movesLeft})`}
                 </button>
               </li>
             ))}
