@@ -28,6 +28,17 @@ export interface AiTuning {
   minShipWinChance: number;
   /** Percent of turns on which a unit that needs orders is simply left alone (0 = never). */
   idlePercent: number;
+  /**
+   * The war is carried overseas (Normal and Hard): armies with a long walk ahead wait in port for a ship, transports
+   * fetch them from whichever port they wait in, only a few armies explore, and spare warships sail to enemy waters.
+   */
+  overseas: boolean;
+  /** Spare warships gather until this many are together before they sail to enemy waters (1 = each sails alone). */
+  taskForce: number;
+  /** A loaded transport is escorted from this far away at most. */
+  escortRange: number;
+  /** Uses the Hunt order: against invaders near its (or a teammate's) cities, and from ships in enemy waters (Hard only). */
+  hunting: boolean;
   /** Warships escort loaded transports at sea (Hard only). */
   escorts: boolean;
   /** Transports steer around sea squares near enemy warships seen lately (Hard only). */
@@ -54,15 +65,15 @@ export interface AiTuning {
 export const TUNING: Record<Difficulty, AiTuning> = {
   easy: {
     assaultArmies: 5, lateAssaultArmies: 4, armiesToSail: 5, lateArmiesToSail: 4, garrison: 1,
-    fleetFromTurn: 24, maxWarships: 4, citiesPerWarship: 3, minShipWinChance: 0.7, idlePercent: 25, escorts: false, avoidPatrols: false, scouts: false, subs: false, carriers: false, armor: false, bombers: false, airbases: false,
+    fleetFromTurn: 24, maxWarships: 4, citiesPerWarship: 3, minShipWinChance: 0.7, idlePercent: 25, overseas: false, taskForce: 1, escortRange: 12, hunting: false, escorts: false, avoidPatrols: false, scouts: false, subs: false, carriers: false, armor: false, bombers: false, airbases: false,
   },
   normal: {
     assaultArmies: 3, lateAssaultArmies: 2, armiesToSail: 3, lateArmiesToSail: 2, garrison: 2,
-    fleetFromTurn: 12, maxWarships: 8, citiesPerWarship: 2, minShipWinChance: 0.45, idlePercent: 0, escorts: false, avoidPatrols: false, scouts: false, subs: false, carriers: false, armor: false, bombers: false, airbases: false,
+    fleetFromTurn: 12, maxWarships: 8, citiesPerWarship: 2, minShipWinChance: 0.45, idlePercent: 0, overseas: true, taskForce: 1, escortRange: 12, hunting: false, escorts: false, avoidPatrols: false, scouts: false, subs: false, carriers: false, armor: false, bombers: false, airbases: false,
   },
   hard: {
     assaultArmies: 2, lateAssaultArmies: 1, armiesToSail: 2, lateArmiesToSail: 2, garrison: 3,
-    fleetFromTurn: 8, maxWarships: 10, citiesPerWarship: 1, minShipWinChance: 0.4, idlePercent: 0, escorts: true, avoidPatrols: true, scouts: true, subs: true, carriers: true, armor: true, bombers: true, airbases: true,
+    fleetFromTurn: 8, maxWarships: 10, citiesPerWarship: 1, minShipWinChance: 0.4, idlePercent: 0, overseas: true, taskForce: 3, escortRange: 30, hunting: true, escorts: true, avoidPatrols: true, scouts: true, subs: true, carriers: true, armor: true, bombers: true, airbases: true,
   },
 };
 

@@ -1,0 +1,127 @@
+﻿import { describe, it, expect } from 'vitest';
+import { getPlayerView } from '../../src/engine';
+import type { GameState } from '../../src/engine';
+import { newMemo, nextAction } from '../../src/ai/basic';
+import type { Difficulty } from '../../src/ai/difficulty';
+import { addUnit, makeGame } from '../helpers';
+
+/** Player 1 plays on a fully explored map; its cities build already. */
+function game(rows: string[], owners: (number | null)[]): GameState {
+  const s = makeGame(rows, { starts: [0, 1] });
+  s.currentPlayer = 1;
+  s.turn = 30;
+  s.cities.forEach((c, i) => {
+    c.owner = owners[i];
+    c.production = owners[i] === null ? null : 'army';
+    s.fog[1].knownCityOwner[c.id] = owners[i];
+  });
+  s.fog[1].explored.fill(1);
+  return s;
+}
+
+/** The command given to unit `id` this turn, ignoring production and other units. */
+function orderFor(s: GameState, id: number, level: Difficulty) {
+  const v = getPlayerView(s, 1);
+  const memo = newMemo(level);
+  for (const c of v.myCities) memo.tries.set(`c${c.id}`, 99);
+  for (const u of v.myUnits) if (u.id !== id) memo.tries.set(`u${u.id}`, 99);
+  return nextAction(v, memo);
+}
+
+describe('spare warships', () => {
+  const sea = () => game(['*' + '.'.repeat(38) + '*', '.'.repeat(40)], [1, 0]);
+
+  it('keep one of a small fleet at home and send others to the enemy coast (Normal)', () => {
+    const s = sea();
+    const ships = [2, 3, 4].map((x) => addUnit(s, 'destroyer', 1, x, 1));
+    const home = orderFor(s, ships[0].id, 'normal');
+    expect(home).toMatchObject({ orders: { kind: 'patrol' } });
+    const sortie = orderFor(s, ships[1].id, 'normal') as { orders: { kind: string; target: { x: number } } };
+    expect(sortie.orders.kind).toBe('goto');
+    expect(sortie.orders.target.x).toBeGreaterThanOrEqual(37);
+  });
+
+  it('gather by the port until a task force is together (Hard)', () => {
+    const s = sea();
+    const ships = [1, 1, 2].map((x, i) => addUnit(s, 'destroyer', 1, x, i === 1 ? 0 : 1)); // one guard, two spare: not yet a force
+    expect(orderFor(s, ships[2].id, 'hard')).toMatchObject({ orders: { kind: 'sentry' } });
+    ships.push(addUnit(s, 'destroyer', 1, 3, 1));
+    const sortie = orderFor(s, ships[2].id, 'hard') as { orders: { kind: string; target: { x: number } } };
+    expect(sortie.orders.kind).toBe('goto');
+    expect(sortie.orders.target.x).toBeGreaterThanOrEqual(37);
+  });
+
+  it('go looking when no enemy coast is known', () => {
+    const s = game(['*' + '.'.repeat(38) + '*', '.'.repeat(40)], [1, null]);
+    s.fog[1].explored.fill(0);
+    for (let y = 0; y < 2; y++) for (let x = 0; x < 12; x++) s.fog[1].explored[y * 40 + x] = 1;
+    const ships = [2, 3, 4].map((x) => addUnit(s, 'destroyer', 1, x, 1));
+    expect(orderFor(s, ships[2].id, 'hard')).toMatchObject({ orders: { kind: 'hunt' } });
+    expect(orderFor(s, ships[2].id, 'normal')).toMatchObject({ orders: { kind: 'explore' } });
+  });
+});
+
+describe('the war overseas', () => {
+  // Our port at (0,0) faces the enemy city at (9,0) across a bay; the only way there on foot runs far round the bottom.
+  const loop = () => {
+    const wide = [
+      '*' + '.'.repeat(8) + '*' + '#'.repeat(4),
+      '#'.repeat(1) + '.'.repeat(8) + '#'.repeat(5),
+      ...Array.from({ length: 30 }, () => '#' + '.'.repeat(8) + '#'.repeat(5)),
+      '#'.repeat(8) + '#*#*#*',
+    ];
+    return game(wide, [1, 0, 1, 1, 1]);
+  };
+
+  it('sends an army with a long walk to wait for a ship, and leaves Easy marching', () => {
+    const s = loop();
+    const a = addUnit(s, 'army', 1, 0, 0);
+    expect(orderFor(s, a.id, 'normal')).toMatchObject({ orders: { kind: 'pickup' } });
+    expect(orderFor(s, a.id, 'easy')).not.toMatchObject({ orders: { kind: 'pickup' } });
+  });
+
+  it('waits for armies with a move left before a transport sails', () => {
+    const s = loop();
+    const t = addUnit(s, 'transport', 1, 0, 0);
+    const armies = [0, 1, 2].map(() => addUnit(s, 'army', 1, 0, 0, { orders: { kind: 'pickup' }, movesLeft: 0 }));
+    expect(orderFor(s, t.id, 'normal')).toBeNull();
+    for (const a of armies) a.movesLeft = 1;
+    expect(orderFor(s, t.id, 'normal')).toMatchObject({ unitId: t.id, orders: { kind: 'goto' } });
+  });
+
+  it('sends an empty transport to fetch armies waiting in another port', () => {
+    const s = game(['*..........*...*', '#..........#....'], [1, 1, 0]);
+    const t = addUnit(s, 'transport', 1, 0, 0);
+    for (let i = 0; i < 3; i++) addUnit(s, 'army', 1, 11, 0, { orders: { kind: 'pickup' } });
+    expect(orderFor(s, t.id, 'normal')).toMatchObject({ unitId: t.id, orders: { kind: 'goto', target: { x: 11, y: 0 } } });
+  });
+
+  it('does not hold a transport for ever for a warship too far away, or while a long queue waits (Hard)', () => {
+    const s = game(['*' + '.'.repeat(58) + '*'], [1, 0]);
+    const t = addUnit(s, 'transport', 1, 0, 0);
+    for (let i = 0; i < 3; i++) addUnit(s, 'army', 1, 0, 0, { orders: { kind: 'pickup' } });
+    const warship = addUnit(s, 'battleship', 1, 45, 0, { orders: { kind: 'patrol', a: { x: 45, y: 0 }, b: { x: 50, y: 0 }, toB: true } });
+    expect(orderFor(s, t.id, 'hard')).toMatchObject({ unitId: t.id }); // 45 squares off: not coming
+    warship.x = 20;
+    expect(orderFor(s, t.id, 'hard')).toBeNull(); // near enough to wait for
+    for (let i = 0; i < 9; i++) addUnit(s, 'army', 1, 0, 0, { orders: { kind: 'pickup' } });
+    expect(orderFor(s, t.id, 'hard')).toMatchObject({ unitId: t.id }); // two loads waiting: go
+  });
+
+  it('stops surplus armies exploring', () => {
+    const s = loop();
+    const armies = Array.from({ length: 6 }, (_, i) => addUnit(s, 'army', 1, 0, 2 + i, { orders: { kind: 'explore' } }));
+    const v = getPlayerView(s, 1);
+    const memo = newMemo('normal');
+    for (const c of v.myCities) memo.tries.set(`c${c.id}`, 99);
+    expect(nextAction(v, memo)).toMatchObject({ type: 'setOrders', unitId: armies[4].id });
+  });
+
+  it('hunts an invader near its cities (Hard)', () => {
+    const s = game(['*########*', '##########'], [1, 0]);
+    const a = addUnit(s, 'army', 1, 1, 0);
+    const e = addUnit(s, 'army', 0, 4, 1);
+    s.fog[1].lastSeen[e.id] = { unitId: e.id, type: 'army', owner: 0, x: 4, y: 1, turnSeen: s.turn };
+    expect(orderFor(s, a.id, 'hard')).toMatchObject({ orders: { kind: 'hunt' } });
+  });
+});
