@@ -32,6 +32,22 @@ describe('stepTargets', () => {
     expect(stepTargets(v, v.myUnits.find((u) => u.id === a.id)!).some((p) => p.x === 5 && p.y === 0)).toBe(false);
   });
 
+  it('offers a submarine sighted this turn as an attack to a bomber that cannot see it, but not an older sighting', () => {
+    const s = makeGame(M);
+    const bomber = addUnit(s, 'bomber', 0, 4, 1);
+    const sub = addUnit(s, 'submarine', 1, 5, 1);
+    s.fog[0].explored.fill(1);
+    s.fog[0].lastSeen[sub.id] = { unitId: sub.id, type: 'submarine', owner: 1, x: 5, y: 1, turnSeen: s.turn };
+    const at = () => {
+      const v = getPlayerView(s, 0);
+      expect(v.enemies.find((e) => e.x === 5 && e.y === 1)?.visibleNow).toBe(false);
+      return stepTargets(v, v.myUnits.find((u) => u.id === bomber.id)!).find((p) => p.x === 5 && p.y === 1);
+    };
+    expect(at()).toMatchObject({ attack: true });
+    s.fog[0].lastSeen[sub.id].turnSeen = s.turn - 1;
+    expect(at()).toMatchObject({ attack: false });
+  });
+
   it('offers nothing to a unit with no moves, and water only to ships', () => {
     const s = makeGame(M);
     addUnit(s, 'army', 0, 1, 1, { movesLeft: 0 });

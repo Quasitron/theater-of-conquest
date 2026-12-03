@@ -42,6 +42,16 @@ function dropTargets(v: PlayerView, u: Unit, plane: Unit): StepTarget[] {
   return out;
 }
 
+/**
+ * The enemies a step onto p would fight: those in sight there, or else those sighted there this turn. The second is a
+ * submarine our unit cannot see, shown after it fought or was hurt by a blast: it is still there to be attacked.
+ */
+export function foesAt(v: PlayerView, p: Pos): PlayerView['enemies'] {
+  const here = v.enemies.filter((e) => e.x === p.x && e.y === p.y);
+  const seen = here.filter((e) => e.visibleNow);
+  return seen.length > 0 ? seen : here.filter((e) => e.turnSeen === v.turn);
+}
+
 /** Adjacent squares this unit could plausibly step to, judged only from what the player knows. */
 export function stepTargets(v: PlayerView, u: Unit): StepTarget[] {
   if (u.movesLeft <= 0) return [];
@@ -60,9 +70,9 @@ export function stepTargets(v: PlayerView, u: Unit): StepTarget[] {
     const city = v.knownCities.find((c) => c.x === p.x && c.y === p.y);
     // An ally's city is as good as our own to enter (units garrison, refuel and repair there).
     const ownCity = city !== undefined && (city.owner === v.me || (city.owner !== null && v.allies.includes(city.owner)));
-    // The first enemy seen on the square is the one that would defend; a pairing the rules forbid is no target.
-    const foe = v.enemies.find((e) => e.visibleNow && e.x === p.x && e.y === p.y);
-    const enemyHere = foe !== undefined;
+    // An enemy on the square that this unit may attack would defend it; if the rules forbid every pairing, it is no target.
+    const foes = foesAt(v, p);
+    const foe = foes.find((e) => attackBlockedReason(u.type, e.type, terrain, u.carriedBy !== null) === null);
     if (city && !ownCity) {
       // A spy slips into a player's city without a fight (a neutral city is no use to it).
       if (u.type === 'spy') {
@@ -76,8 +86,8 @@ export function stepTargets(v: PlayerView, u: Unit): StepTarget[] {
       }
       continue;
     }
-    if (foe) {
-      if (attackBlockedReason(u.type, foe.type, terrain, u.carriedBy !== null) === null) out.push({ ...p, dir: d as Dir, attack: true });
+    if (foes.length > 0) {
+      if (foe) out.push({ ...p, dir: d as Dir, attack: true });
       continue;
     }
     const friends = v.myUnits.filter((o) => o.x === p.x && o.y === p.y && o.carriedBy === null && o.id !== u.id);

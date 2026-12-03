@@ -47,7 +47,7 @@ import { drawMinimap } from './render';
 import { SidePanel, type Selection } from './SidePanel';
 import { Flag } from './Flag';
 import { StatusLine } from './StatusLine';
-import { dirTo, stepTargets } from './targets';
+import { dirTo, foesAt, stepTargets } from './targets';
 import { UnitInfo } from './UnitInfo';
 import { UnitPicker } from './UnitPicker';
 import { blur } from './blur';
@@ -359,7 +359,7 @@ export function GameScreen({ session, onQuit }: Props) {
     // A unit: odds against the first enemy seen on the square (the one that defends), its damage assumed none.
     // With the stacking rule the best defender of a stack takes the fight: the one the attacker is least likely to beat.
     const ground = viewRelief(view, hover.x, hover.y);
-    const foes = view.enemies.filter((e) => e.visibleNow && e.x === hover.x && e.y === hover.y);
+    const foes = foesAt(view, hover);
     const foe = view.rules.stacking && foes.length > 1
       ? foes.reduce((best, e) => (unitAttackChance(selectedUnit, e.type, e.rank ?? 0, view.rules, ground) < unitAttackChance(selectedUnit, best.type, best.rank ?? 0, view.rules, ground) ? e : best))
       : foes[0];
