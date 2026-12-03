@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { getPlayerView } from '../../src/engine/view';
-import { updateFog } from '../../src/engine/fog';
+import { canPlayerSeeUnit, updateFog } from '../../src/engine/fog';
 import { approachSquare, attackLabel, cityAttackChance, landersFor, landingDirs, landingPlan,sharesSquare, strikeIsSurprise, strikeLabel, unitAttackChance } from '../../src/ui/plans';
 import { addUnit, makeGame } from '../helpers';
 
@@ -244,6 +244,30 @@ describe('submarine strike label', () => {
     expect(strikeIsSurprise(near.v, near.sub, { type: 'battleship', owner: 1 })).toBe(false);
     const far = setup((s) => { addUnit(s, 'cruiser', 1, 6, 3); });
     expect(strikeIsSurprise(far.v, far.sub, { type: 'battleship', owner: 1 })).toBe(true);
+  });
+  it('is spoiled by an enemy city two squares off only in the Advanced rules, where cities see that far, as the engine has it', () => {
+    for (const advancedUnits of [false, true]) {
+      const s = makeGame(SEA, { rules: { submarineStrike: true, advancedUnits } });
+      const sub = addUnit(s, 'submarine', 0, 7, 2);
+      const foe = addUnit(s, 'battleship', 1, 7, 1);
+      s.fog[0].explored.fill(1);
+      s.fog[0].knownCityOwner[s.cities[1].id] = 1;
+      updateFog(s, 0);
+      const v = getPlayerView(s, 0);
+      expect(strikeIsSurprise(v, v.myUnits.find((u) => u.id === sub.id)!, foe)).toBe(!advancedUnits);
+      expect(canPlayerSeeUnit(s, 1, sub)).toBe(advancedUnits);
+    }
+  });
+  it("is spoiled by a ship of the target's teammate", () => {
+    const s = makeGame([...SEA, '*.........'], { players: 3, rules: { submarineStrike: true } });
+    s.players[1].team = 2;
+    s.players[2].team = 2;
+    const sub = addUnit(s, 'submarine', 0, 4, 2);
+    const foe = addUnit(s, 'battleship', 1, 5, 2);
+    addUnit(s, 'cruiser', 2, 3, 2);
+    updateFog(s, 0);
+    const v = getPlayerView(s, 0);
+    expect(strikeIsSurprise(v, v.myUnits.find((u) => u.id === sub.id)!, foe)).toBe(false);
   });
   it('applies only to the chosen targets and only with the rule on', () => {
     const { v, sub } = setup();
