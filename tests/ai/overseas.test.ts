@@ -96,6 +96,18 @@ describe('the war overseas', () => {
     expect(orderFor(s, t.id, 'normal')).toMatchObject({ unitId: t.id, orders: { kind: 'goto', target: { x: 11, y: 0 } } });
   });
 
+  it('does not hold a transport for ever for a warship too far away, or while a long queue waits (Hard)', () => {
+    const s = game(['*' + '.'.repeat(58) + '*'], [1, 0]);
+    const t = addUnit(s, 'transport', 1, 0, 0);
+    for (let i = 0; i < 3; i++) addUnit(s, 'army', 1, 0, 0, { orders: { kind: 'pickup' } });
+    const warship = addUnit(s, 'battleship', 1, 45, 0, { orders: { kind: 'patrol', a: { x: 45, y: 0 }, b: { x: 50, y: 0 }, toB: true } });
+    expect(orderFor(s, t.id, 'hard')).toMatchObject({ unitId: t.id }); // 45 squares off: not coming
+    warship.x = 20;
+    expect(orderFor(s, t.id, 'hard')).toBeNull(); // near enough to wait for
+    for (let i = 0; i < 9; i++) addUnit(s, 'army', 1, 0, 0, { orders: { kind: 'pickup' } });
+    expect(orderFor(s, t.id, 'hard')).toMatchObject({ unitId: t.id }); // two loads waiting: go
+  });
+
   it('stops surplus armies exploring', () => {
     const s = loop();
     const armies = Array.from({ length: 6 }, (_, i) => addUnit(s, 'army', 1, 0, 2 + i, { orders: { kind: 'explore' } }));

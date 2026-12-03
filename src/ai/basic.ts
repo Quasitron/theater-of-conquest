@@ -191,14 +191,23 @@ function isBomberCity(view: PlayerView, city: City, port: City | null): boolean 
  * land to conquer (some are idle in a city) and no transport exists or is on the way, and coastal cities build
  * warships until the fleet is as big as it should be (the port only once it has a transport).
  */
+/** Whether a ship built in the city could sail to a port where some of these are waiting. */
+function sharesWater(view: PlayerView, city: City, waiting: readonly Unit[]): boolean {
+  const dist = reach(view, { type: 'transport', x: city.x, y: city.y } as Unit);
+  return waiting.some((a) => dist.has(a.y * view.width + a.x) && view.myCities.some((c) => at(c, a)));
+}
+
 export function wantedProduction(view: PlayerView, city: City, port: City | null, t: AiTuning = tuningFor('normal')): UnitType {
   let wanted = 1 + Math.floor(view.myCities.length / 8);
   let builds = port !== null && city.id === port.id && idleArmies(view) >= 1;
   if (t.overseas) {
     // Enough transports to carry those waiting, built at the ports where they wait as well as the first port.
     const waiting = view.myUnits.filter((u) => isFoot(u.type) && u.carriedBy === null && u.orders?.kind === 'pickup');
-    wanted = Math.max(wanted, Math.min(MAX_TRANSPORTS, Math.ceil(cargoUsed(waiting) / UNIT_STATS.transport.capacity)));
-    builds = builds || (cityOnSea(view, city) && waiting.filter((a) => at(a, city)).length >= t.armiesToSail);
+    const loads = Math.ceil(cargoUsed(waiting) / UNIT_STATS.transport.capacity);
+    wanted = Math.max(wanted, Math.min(loads, MAX_TRANSPORTS, Math.max(8, view.myCities.length)));
+    builds = builds || (cityOnSea(view, city) && waiting.filter((a) => at(a, city)).length >= t.armiesToSail)
+      // A long queue: other cities on the same water build transports to fetch it.
+      || (cargoUsed(waiting) > BACKLOG * 2 && cityOnSea(view, city) && sharesWater(view, city, waiting));
   }
   if (builds) {
     const others = transportsOwnedOrBuilding(view) - (city.production === 'transport' ? 1 : 0);
@@ -391,7 +400,7 @@ const FAR_MARCH = 20;
 const CROWD = 16;
 /** At most this many armies wait in one port, and this many transports are wanted for those waiting. */
 const PORT_QUEUE = 12;
-const MAX_TRANSPORTS = 8;
+const MAX_TRANSPORTS = 24;
 /** Overseas war: from this many cities on, armies may be sent to wait for a ship. */
 const OVERSEAS_FROM_CITIES = 4;
 
@@ -584,11 +593,13 @@ function fetchPort(view: PlayerView, u: Unit, t: AiTuning): City | null {
   const dist = reach(view, u);
   const need = view.turn >= LATE_TURN ? t.lateArmiesToSail : t.armiesToSail;
   const others = view.myUnits.filter((w) => w.type === 'transport' && w.id !== u.id && !view.myUnits.some((c) => c.carriedBy === w.id));
-  const served = (c: City) => others.some((w) => at(w, c) || (w.orders?.kind === 'goto' && at(w.orders.target, c)));
+  const queue = (c: City) => cargoUsed(view.myUnits.filter((a) => isFoot(a.type) && a.carriedBy === null && a.orders?.kind === 'pickup' && at(a, c)));
+  // Enough empty transports are there, or on the way, to take everyone waiting.
+  const served = (c: City) => others.filter((w) => at(w, c) || (w.orders?.kind === 'goto' && at(w.orders.target, c))).length
+    * UNIT_STATS.transport.capacity >= queue(c);
   return view.myCities
     .map((c) => ({ c, d: dist.get(c.y * view.width + c.x) }))
-    .filter((p): p is { c: City; d: number } => p.d !== undefined && !served(p.c)
-      && cargoUsed(view.myUnits.filter((a) => isFoot(a.type) && a.carriedBy === null && a.orders?.kind === 'pickup' && at(a, p.c))) >= need)
+    .filter((p): p is { c: City; d: number } => p.d !== undefined && queue(p.c) >= need && !served(p.c))
     .sort((a, b) => a.d - b.d || a.c.id - b.c.id)[0]?.c ?? null;
 }
 
@@ -604,11 +615,11 @@ function decideTransport(view: PlayerView, u: Unit, t: AiTuning): SessionCommand
       const other = fetchPort(view, u, t);
       if (other && !at(other, u)) return goTo(view, u, other);
     }
-    if (!ready || (t.escorts && !escortReady(view, u))) return null;
+    if (!ready || (t.escorts && !escortReady(view, u, t))) return null;
     if (t.avoidPatrols) {
       const safe = safeApproach(view, u);
-      if (safe === 'hold') return null;
-      if (safe !== 'none') return safe;
+      if (safe === 'hold') { if (waitingCargo(view, u) < BACKLOG) return null; }
+      else if (safe !== 'none') return safe;
     }
     // Make straight for an enemy when one is known to be reachable by sea.
     const war = t.overseas ? nearestApproach(view, u, true) : null;
@@ -749,15 +760,21 @@ function escortWards(view: PlayerView, t: AiTuning): Unit[] {
   });
 }
 
+/** With this much cargo waiting in its port (two loads), a transport no longer waits for an escort or a clear route. */
+const BACKLOG = 2 * UNIT_STATS.transport.capacity;
+const waitingCargo = (view: PlayerView, p: Pos): number =>
+  cargoUsed(view.myUnits.filter((a) => isFoot(a.type) && a.carriedBy === null && at(a, p)));
+
 /**
- * Whether a transport in port may sail: a healthy warship is beside it, or none could ever join it (none owned, or
- * none able to reach the port by sea), so it must not wait for ever.
+ * Whether a transport in port may sail: a healthy warship is beside it, or none is coming (none near enough to be sent
+ * that can reach the port, and none being built close by), or too many are waiting for it to be held back.
  */
-function escortReady(view: PlayerView, tr: Unit): boolean {
+function escortReady(view: PlayerView, tr: Unit, t: AiTuning): boolean {
   const ships = view.myUnits.filter((w) => isWarship(w.type) && w.damage === 0 && w.carriedBy === null);
   if (ships.some((w) => chebyshev(geo(view), w, tr) <= ESCORT_NEAR)) return true;
-  // Wait for one that can come, or for one being built; sail alone only when none could ever join.
-  return !ships.some((w) => reach(view, w).has(tr.y * view.width + tr.x)) && !view.myCities.some((c) => isWarship(c.production));
+  if (waitingCargo(view, tr) >= BACKLOG) return true;
+  return !ships.some((w) => chebyshev(geo(view), w, tr) <= t.escortRange && reach(view, w).has(tr.y * view.width + tr.x))
+    && !view.myCities.some((c) => isWarship(c.production) && chebyshev(geo(view), c, tr) <= t.escortRange);
 }
 
 /**
