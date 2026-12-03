@@ -75,4 +75,5 @@ units rule on, older games replay differently; older saves load from their saved
 // 52: An Air Transport sent by Go-to to a city or own Airbase takes an Armor first.
 // 53: a unit needs a move left to board any carrier (Load or on departure); boarding at an Airbase no longer uses it.
 // 54: Sentry is always a garrison, carriers take only units with no orders or Wait for Pickup (the Sentried armies stay as garrison rule is gone).
-export const RULES_VERSION = 54;
+// 55: destroying a unit clears the destroyer's side's sighting of it, and a splash that hurts a unit sights it.
+export const RULES_VERSION = 55;

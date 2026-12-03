@@ -16,6 +16,13 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: 'sunk-sub-ghost',
+    version: '0.9.176',
+    date: '2026-12-03',
+    title: 'Sunk submarines stay sunk',
+    text: ['Fixed: a submarine sunk by a Bomber or another unit that cannot see submarines left a ghost on the map for a few turns, and nothing could move through it. A unit you destroy is now cleared at once.', 'With Stackable units, a unit that survives your blast is now shown, so you know something is still there. The log also names its kind and owner.'],
+  },
+  {
     id: 'pacific-balanced',
     version: '0.9.175',
     date: '2026-12-03',

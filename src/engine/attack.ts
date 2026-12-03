@@ -101,6 +101,7 @@ function splashStack(s: GameState, rng: RandomSource, att: Unit, owner: number, 
     else {
       o.damage += 1;
       trimCargo(s, o, events);
+      reveal(s, att.owner, o); // the blast that hurt it gives it away, even a submarine the attacker cannot see
     }
   }
 }

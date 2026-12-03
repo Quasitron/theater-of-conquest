@@ -101,8 +101,11 @@ export function describeEvent(
       const effect = e.effect === 'unit' ? `lost ${withArticle(UNIT_STATS[e.unitType ?? 'army'].name)}` : 'lost its production';
       return `${whose(e.by, true)} bomber hit ${city}: it ${effect}.`;
     }
-    case 'stackSplash':
-      return `${unitName(e.unitId)} was ${e.killed ? 'destroyed' : 'hurt'} in the blast on its stack.`;
+    case 'stackSplash': {
+      // Someone else's unit is not known by name: say whose it is and what.
+      const who = e.owner === me ? lookup?.unit(e.unitId)?.name ?? `Your ${UNIT_STATS[e.unitType].name}` : `${names[e.owner]}'s ${UNIT_STATS[e.unitType].name}`;
+      return `${who} was ${e.killed ? 'destroyed' : 'hurt'} in the blast on its stack.`;
+    }
     case 'unitPromoted':
       return `${unitName(e.unitId)} was promoted to ${RANK_NAMES[e.rank]}.`;
     case 'cargoUnloaded': {
