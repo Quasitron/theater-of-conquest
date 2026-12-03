@@ -16,6 +16,13 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: 'ai-port-queues',
+    version: '0.9.178',
+    date: '2026-12-03',
+    title: 'Computer armies stop piling into one port',
+    text: ['Computer players no longer send every spare army to the same port. About a dozen wait at a port, the rest spread to others, and transports favour the longest queues.', 'While a large surplus waits for ships, their cities stop building more armies. A pile built up in a saved game takes a long while to drain.', 'An Airbase no longer shows Sentry or any other state: like a city, it is just there.'],
+  },
+  {
     id: 'ally-click-info',
     version: '0.9.177',
     date: '2026-12-03',

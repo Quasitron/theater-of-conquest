@@ -77,7 +77,7 @@ export function UnitInfo({ view, unit, onRename, onOrders, onClose }: Props) {
       </form>
       <p>{whereText(view, unit)}</p>
       {groundAt(view, unit.x, unit.y) && groundAt(view, unit.x, unit.y) !== 'clear' && view.rules.advancedUnits && <p class="muted">{GROUND_HINTS[groundAt(view, unit.x, unit.y)!]}</p>}
-      <p>Orders: {ordersText(view, unit)}</p>
+      {unit.type !== 'airbase' && <p>Orders: {ordersText(view, unit)}</p>}
       <HealthBar u={unit} />
       <p class="muted">
         {st.name}: move {st.move}, attack {st.attack}, defense {st.defense}, hits {st.hits}

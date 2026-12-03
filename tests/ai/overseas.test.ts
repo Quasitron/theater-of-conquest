@@ -1,8 +1,8 @@
 ﻿import { describe, it, expect } from 'vitest';
 import { getPlayerView } from '../../src/engine';
 import type { GameState } from '../../src/engine';
-import { newMemo, nextAction } from '../../src/ai/basic';
-import type { Difficulty } from '../../src/ai/difficulty';
+import { newMemo, nextAction, wantedProduction } from '../../src/ai/basic';
+import { tuningFor, type Difficulty } from '../../src/ai/difficulty';
 import { addUnit, makeGame } from '../helpers';
 
 /** Player 1 plays on a fully explored map; its cities build already. */
@@ -132,6 +132,46 @@ describe('the war overseas', () => {
     const waiting = addUnit(s, 'army', 1, 0, 0, { orders: { kind: 'pickup' } });
     expect(orderFor(s, idle.id, 'normal')).toMatchObject({ orders: { kind: 'explore' } });
     expect(orderFor(s, waiting.id, 'normal')).toMatchObject({ orders: { kind: 'explore' } });
+  });
+
+  /** Two ports on a long coast (x 0 and 3), with an enemy city far off across the water. */
+  const coast = () => game(['*##*' + '#'.repeat(8) + '..........*', '.'.repeat(23)], [1, 1, 0]);
+  const pile = (s: GameState, n: number) =>
+    Array.from({ length: n }, () => addUnit(s, 'army', 1, 0, 0, { orders: { kind: 'pickup' } }));
+
+  it('sends a spare army to a port with room when the nearest is full', () => {
+    const s = coast();
+    pile(s, 12);
+    const a = addUnit(s, 'army', 1, 1, 0);
+    expect(orderFor(s, a.id, 'normal')).toMatchObject({ orders: { kind: 'goto', target: { x: 3, y: 0 } } });
+  });
+
+  it('moves armies on from an overfull port', () => {
+    const s = coast();
+    const armies = pile(s, 20);
+    expect(orderFor(s, armies[0].id, 'normal')).toMatchObject({ unitId: armies[0].id, orders: { kind: 'goto', target: { x: 3, y: 0 } } });
+  });
+
+  it('builds no more armies while a great surplus waits', () => {
+    const s = coast();
+    const want = () => {
+      const v = getPlayerView(s, 1);
+      return wantedProduction(v, v.myCities[1], null, tuningFor('normal'));
+    };
+    pile(s, 5);
+    s.cities[1].production = 'army';
+    const before = want();
+    pile(s, 40);
+    expect(before).not.toBeNull();
+    expect(['transport', 'destroyer', 'cruiser', 'battleship', 'submarine', null]).toContain(want());
+  });
+
+  it('fetches from a port that can fill the ship before a nearer one that cannot', () => {
+    const s = game(['*..........*...*...*', '#..........#...#....'], [1, 1, 1, 0]);
+    const t = addUnit(s, 'transport', 1, 1, 0);
+    for (let i = 0; i < 3; i++) addUnit(s, 'army', 1, 11, 0, { orders: { kind: 'pickup' } });
+    for (let i = 0; i < 8; i++) addUnit(s, 'army', 1, 15, 0, { orders: { kind: 'pickup' } });
+    expect(orderFor(s, t.id, 'normal')).toMatchObject({ unitId: t.id, orders: { target: { x: 15, y: 0 } } });
   });
 
   it('hunts an invader near its cities (Hard)', () => {

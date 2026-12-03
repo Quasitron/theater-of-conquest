@@ -120,6 +120,7 @@ export function inProductionCount(cities: readonly City[], type: UnitType): numb
 }
 
 export function statusLine(u: Unit): string {
+  if (u.type === 'airbase') return unitDisplayName(u); // a place, like a city: no moves or orders
   const st = UNIT_STATS[u.type];
   let line = `${unitDisplayName(u)} \u00b7 Moves ${u.movesLeft}/${effectiveMove(u)} \u00b7 Orders: ${describeOrders(u.orders)}`;
   if (u.fuel !== null) line += ` \u00b7 Fuel ${u.fuel}/${st.range}`;
