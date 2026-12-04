@@ -382,6 +382,17 @@ describe('aircraft', () => {
       expect(ended(events)[0].reason).toBe('baseOutOfRange');
     });
 
+    it('waits, without looping for ever, when the carrier has sailed onto the far end of its patrol', () => {
+      const s = game(AIR);
+      const carrier = addUnit(s, 'carrier', 0, 10, 0);
+      const f = addUnit(s, 'fighter', 0, 10, 0, {
+        carriedBy: carrier.id,
+        orders: { kind: 'patrol', a: { x: 10, y: 0 }, b: { x: 10, y: 0 }, toB: false, carrier: { id: carrier.id, end: 'a' } },
+      });
+      executeOrders(s, fixedRng(0.5), f, []);
+      expect(f.orders?.kind).toBe('patrol');
+    });
+
     it('a patrol based on a city is not tied to anything', () => {
       const s = game(AIR);
       const f = addUnit(s, 'fighter', 0, 0, 0);

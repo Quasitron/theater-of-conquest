@@ -16,6 +16,13 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: 'carrier-patrol-freeze',
+    version: '0.9.181',
+    date: '2026-12-04',
+    title: 'Fixed: End Turn could freeze',
+    text: ['The game could stop responding when a carrier sailed onto the far end of a patrol flown from it. The aircraft now waits aboard until the carrier moves on.'],
+  },
+  {
     id: 'ai-transport-evasion',
     version: '0.9.180',
     date: '2026-12-04',
