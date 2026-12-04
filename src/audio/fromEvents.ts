@@ -21,7 +21,7 @@ export function produceSound(unitType: string): SoundName {
   return s in PRIORITY ? s : 'chime';
 }
 
-function soundFor(e: GameEvent, me: PlayerId): SoundName[] {
+function soundFor(e: GameEvent, me: PlayerId, allies: readonly PlayerId[]): SoundName[] {
   switch (e.type) {
     // The log only holds events the player could see, so every combat in it counts.
     case 'combat': return (e.defender.kind === 'city' && e.attackerWon) || e.strike ? ['shot', 'explosion'] : ['shot']; // a torpedo that hits blows up too
@@ -41,13 +41,14 @@ function soundFor(e: GameEvent, me: PlayerId): SoundName[] {
     case 'cargoUnloaded': return e.owner === me ? ['unload'] : [];
     case 'ordersEnded': return e.owner === me && e.reason === 'enemySighted' ? ['alert'] : [];
     case 'turnStarted': return e.player === me ? ['turn'] : [];
-    case 'gameOver': return [e.winner === me ? 'win' : 'lose'];
+    // A winning team is named by its lowest seat, so a teammate of that seat has won too.
+    case 'gameOver': return [e.winner !== null && (e.winner === me || allies.includes(e.winner)) ? 'win' : 'lose'];
     default: return [];
   }
 }
 
 /** The sounds to play for a batch of new events, from player `me`'s point of view: in order, no repeats, capped. */
-export function soundsForEvents(events: readonly GameEvent[], me: PlayerId, opts: { promoteLater?: boolean } = {}): SoundName[] {
+export function soundsForEvents(events: readonly GameEvent[], me: PlayerId, opts: { promoteLater?: boolean; allies?: readonly PlayerId[] } = {}): SoundName[] {
   const out: SoundName[] = [];
   // A batch that ends in your own turn starting is what happened during the other player's turn. Its battles are
   // in the Combat report that opens by itself, so they are not also played as sounds.
@@ -58,7 +59,7 @@ export function soundsForEvents(events: readonly GameEvent[], me: PlayerId, opts
     if (newTurn && opts.promoteLater && e.type === 'unitPromoted') continue;
     // A city that falls to an assault goes up with a boom before the fanfare (the replay at turn start adds its own).
     if (e.type === 'cityCaptured' && !newTurn && (e.by === me || e.from === me) && !out.includes('explosion')) out.push('explosion');
-    for (const s of soundFor(e, me)) if (!out.includes(s)) out.push(s);
+    for (const s of soundFor(e, me, opts.allies ?? [])) if (!out.includes(s)) out.push(s);
   }
   while (out.length > MAX_SOUNDS) {
     let weakest = 0;

@@ -106,6 +106,9 @@ describe('soundsForEvents', () => {
     expect(soundsForEvents([{ type: 'gameOver', winner: 0 }], 0)).toEqual(['win']);
     expect(soundsForEvents([{ type: 'gameOver', winner: 1 }], 0)).toEqual(['lose']);
     expect(soundsForEvents([{ type: 'gameOver', winner: null }], 0)).toEqual(['lose']);
+    // A team win is named by its lowest seat: its teammates hear the trumpets too.
+    expect(soundsForEvents([{ type: 'gameOver', winner: 0 }], 1, { allies: [0, 2] })).toEqual(['win']);
+    expect(soundsForEvents([{ type: 'gameOver', winner: 3 }], 1, { allies: [0, 2] })).toEqual(['lose']);
   });
 
   it('leaves out battle sounds when the batch ends with your turn starting (the Combat report covers them)', () => {
