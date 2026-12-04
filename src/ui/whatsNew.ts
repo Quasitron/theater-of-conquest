@@ -16,6 +16,13 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: 'ai-sea-control',
+    version: '0.9.183',
+    date: '2026-12-04',
+    title: 'Computer fleets leave home',
+    text: ['Computer warships and submarines no longer stay on patrol in their own waters for ever: all but a home guard set out for enemy seas.', 'A Hard computer first hunts down enemy warships near the enemy coast or its transports, in a force large enough to meet them, and builds more warships when armies pile up waiting for a ride.'],
+  },
+  {
     id: 'team-win-music',
     version: '0.9.182',
     date: '2026-12-04',

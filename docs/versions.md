@@ -7,6 +7,7 @@ The title screen shows `Version X.Y.Z · build <hash> · <date>` (`src/ui/versio
 
 | Version | Date | What it covers |
 | --- | --- | --- |
+| 0.9.183 | 2026-12-04 | AI sea control: computer warships and submarines are taken off patrol (they were stuck on it) and sail for enemy seas; Hard first hunts enemy warships near the enemy coast or its transports, and builds up to twice the fleet while armies wait for ships. |
 | 0.9.182 | 2026-12-04 | Fixed: a team victory played the defeat music unless you held the team's lowest seat. |
 | 0.9.181 | 2026-12-04 | Fixed: End Turn froze the game when a carrier had sailed onto the far end of a patrol flown from it (the patrol looped for ever). The aircraft now waits with its orders. |
 | 0.9.180 | 2026-12-04 | AI: Hard transports back away from sighted warships, keep a wider berth, wait in port when the way is blocked and call escorts (empty ones too). Normal and Hard armies go ashore as soon as their transport reaches an enemy city. |
