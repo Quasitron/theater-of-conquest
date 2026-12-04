@@ -573,17 +573,58 @@ function wakeWaiting(view: PlayerView, memo: AiMemo): SessionCommand | null {
   return null;
 }
 
-/** A transport keeps this far from an enemy warship seen within the last few turns (its move plus its reach to attack). */
-const DANGER_RADIUS = 3;
+/** How long a sighting of an enemy warship counts against a transport's route. */
 const DANGER_MEMORY = 3;
+
+/** A Hard transport with an enemy warship this near (as last seen) keeps no long order, so it looks again each turn. */
+const WATCH_RADIUS = 8;
+/** Enemy warships (and submarines) seen lately. */
+const seaThreats = (view: PlayerView) => view.enemies.filter((e) => UNIT_STATS[e.type].domain === 'sea' && e.type !== 'transport' && e.turnSeen >= view.turn - DANGER_MEMORY);
+
+/**
+ * The square within this turn's moves that is farthest from the threats (a city of ours is safest of all), or null
+ * when none is better than where the ship is.
+ */
+function retreatSquare(view: PlayerView, u: Unit): Pos | null {
+  const threats = seaThreats(view);
+  const w = view.width;
+  const own = friendlyCitySquares(view);
+  const taken = new Set(view.enemies.filter((e) => e.visibleNow).map((e) => e.y * w + e.x));
+  // The nearest threat counts first; among equals, fewer threats that close is better.
+  const safety = (p: Pos): number => {
+    if (own.has(p.y * w + p.x)) return 100;
+    const d = threats.map((e) => chebyshev(geo(view), p, e));
+    const near = Math.min(...d);
+    return near - d.filter((n) => n === near).length / (threats.length + 1);
+  };
+  let best: { p: Pos; s: number } | null = null;
+  const seen = new Set([u.y * w + u.x]);
+  let level: Pos[] = [u];
+  for (let n = 0; n < u.movesLeft; n++) {
+    const next: Pos[] = [];
+    for (const from of level) {
+      for (const p of neighbors(geo(view), from.x, from.y)) {
+        const i = p.y * w + p.x;
+        if (seen.has(i) || taken.has(i) || (view.terrain[i] !== 'water' && !own.has(i))) continue;
+        seen.add(i);
+        next.push(p);
+        const s = safety(p);
+        if (s > (best?.s ?? safety(u))) best = { p: { x: p.x, y: p.y }, s };
+      }
+    }
+    level = next;
+  }
+  return best?.p ?? null;
+}
 
 /** Sea squares near enemy warships (and submarines) seen lately: a Hard transport will not sail into them. */
 function dangerSquares(view: PlayerView): Set<number> {
   const out = new Set<number>();
-  for (const e of view.enemies) {
-    if (UNIT_STATS[e.type].domain !== 'sea' || e.type === 'transport' || e.turnSeen < view.turn - DANGER_MEMORY) continue;
-    for (let dy = -DANGER_RADIUS; dy <= DANGER_RADIUS; dy++) {
-      for (let dx = -DANGER_RADIUS; dx <= DANGER_RADIUS; dx++) {
+  for (const e of seaThreats(view)) {
+    // As far as that ship can come next turn and attack: a transport is too slow in the building to risk.
+    const r = UNIT_STATS[e.type].move + 1;
+    for (let dy = -r; dy <= r; dy++) {
+      for (let dx = -r; dx <= r; dx++) {
         const p = normalize(geo(view), e.x + dx, e.y + dy);
         if (p) out.add(p.y * view.width + p.x);
       }
@@ -634,7 +675,7 @@ function safeStep(view: PlayerView, u: Unit, target: Pos, danger: ReadonlySet<nu
  */
 function safeApproach(view: PlayerView, u: Unit): SessionCommand | 'hold' | 'none' {
   const danger = dangerSquares(view);
-  if (danger.size === 0 || danger.has(u.y * view.width + u.x)) return 'none';
+  if (danger.size === 0) return 'none';
   const dist = reach(view, u);
   const squares: { sq: Pos; d: number }[] = [];
   for (const c of view.knownCities) {
@@ -645,6 +686,12 @@ function safeApproach(view: PlayerView, u: Unit): SessionCommand | 'hold' | 'non
     }
   }
   squares.sort((a, b) => a.d - b.d);
+  // Already in danger: land only if that leaves a move to get out again afterwards, otherwise back away.
+  if (danger.has(u.y * view.width + u.x)) {
+    if (squares.length > 0 && squares[0].d < u.movesLeft) return setOrders(u, { kind: 'goto', target: squares[0].sq });
+    const away = retreatSquare(view, u);
+    return away ? setOrders(u, { kind: 'goto', target: away }) : 'hold';
+  }
   for (const { sq } of squares.slice(0, 8)) {
     const step = safeStep(view, u, sq, danger);
     if (step) return setOrders(u, { kind: 'goto', target: step });
@@ -686,8 +733,9 @@ function decideTransport(view: PlayerView, u: Unit, t: AiTuning): SessionCommand
     if (!ready || (t.escorts && !escortReady(view, u, t))) return null;
     if (t.avoidPatrols) {
       const safe = safeApproach(view, u);
-      if (safe === 'hold') { if (waitingCargo(view, u) < BACKLOG) return null; }
-      else if (safe !== 'none') return safe;
+      // No clear way out: it stays in port however many are waiting.
+      if (safe === 'hold') return null;
+      if (safe !== 'none') return safe;
     }
     // Make straight for an enemy when one is known to be reachable by sea.
     const war = t.overseas ? nearestApproach(view, u, true) : null;
@@ -697,7 +745,13 @@ function decideTransport(view: PlayerView, u: Unit, t: AiTuning): SessionCommand
     const nextToCity = view.knownCities.some((c) => isFoe(view, c.owner) && chebyshev(geo(view), u, c) <= 1);
     // Sleeping cargo next to a foreign city: wake it so the armies can step ashore.
     if (nextToCity && cargo.some((a) => a.orders !== null)) return { type: 'unload', transportId: u.id, unitIds: null };
-    if (nextToCity) return null;
+    if (nextToCity) {
+      // Wait for them to land. If none can now and a warship is close, get the rest away.
+      if (!t.avoidPatrols || !dangerSquares(view).has(u.y * view.width + u.x)) return null;
+      if (landingPlan(view, u, cargo.map((a) => a.id)).length > 0) return null;
+      const away = retreatSquare(view, u);
+      return away ? setOrders(u, { kind: 'goto', target: away }) : null;
+    }
     if (t.avoidPatrols) {
       const safe = safeApproach(view, u);
       if (safe === 'hold') return null;
@@ -709,7 +763,34 @@ function decideTransport(view: PlayerView, u: Unit, t: AiTuning): SessionCommand
   }
   // Empty, or nowhere to go: return to a port.
   const home = (t.overseas ? fetchPort(view, u, t) : null) ?? nearestOwnCity(view, u, true);
+  if (home && t.avoidPatrols) {
+    const danger = dangerSquares(view);
+    if (danger.has(u.y * view.width + u.x)) {
+      const away = retreatSquare(view, u);
+      return away ? setOrders(u, { kind: 'goto', target: away }) : null;
+    }
+    if (danger.size > 0) {
+      const step = safeStep(view, u, home, danger);
+      return step ? setOrders(u, { kind: 'goto', target: step }) : null;
+    }
+  }
   return home ? goTo(view, u, home) : null;
+}
+
+/**
+ * Hard: an order carries a ship on at the start of the next turn before anything can be reconsidered, so a transport
+ * with an enemy warship about drops what is left of it, and chooses afresh next turn. The command, or null.
+ */
+function transportAlert(view: PlayerView, memo: AiMemo): SessionCommand | null {
+  const threats = seaThreats(view);
+  if (threats.length === 0) return null;
+  for (const u of view.myUnits) {
+    if (u.type !== 'transport' || (u.orders?.kind !== 'goto' && u.orders?.kind !== 'explore') || u.ferry !== undefined) continue;
+    if (memo.tries.has(`a${u.id}`) || !threats.some((e) => chebyshev(geo(view), u, e) <= WATCH_RADIUS)) continue;
+    memo.tries.set(`a${u.id}`, 1);
+    return { type: 'setOrders', unitId: u.id, orders: null };
+  }
+  return null;
 }
 
 /** Chance that our ship wins a fight against a ship of `type` (its damage is unknown, so assumed none). */
@@ -824,6 +905,8 @@ function escortWards(view: PlayerView, t: AiTuning): Unit[] {
   return view.myUnits.filter((tr) => {
     if ((tr.type !== 'transport' && tr.type !== 'carrier') || tr.carriedBy !== null) return false;
     if (view.myCities.some((c) => at(c, tr))) return tr.type === 'transport' && sailReady(view, tr, t);
+    // An empty transport is worth guarding too once a warship is about.
+    if (tr.type === 'transport' && seaThreats(view).some((e) => chebyshev(geo(view), tr, e) <= WATCH_RADIUS)) return true;
     return view.myUnits.some((c) => c.carriedBy === tr.id);
   });
 }
@@ -1246,6 +1329,21 @@ function decide(view: PlayerView, u: Unit, port: City | null, t: AiTuning, memo:
   }
 }
 
+/**
+ * A transport that has reached a foreign city wakes its sleeping armies, even with no moves of its own left (when it
+ * is no longer looked at itself): left aboard until next turn they would be sunk with it.
+ */
+function wakeArrived(view: PlayerView, memo: AiMemo): SessionCommand | null {
+  for (const t of view.myUnits) {
+    if (t.type !== 'transport' || t.ferry !== undefined || memo.tries.has(`l${t.id}`)) continue;
+    if (!view.myUnits.some((c) => c.carriedBy === t.id && c.orders !== null && c.movesLeft > 0)) continue;
+    if (!view.knownCities.some((c) => isFoe(view, c.owner) && chebyshev(geo(view), t, c) <= 1)) continue;
+    memo.tries.set(`l${t.id}`, 1);
+    return { type: 'unload', transportId: t.id, unitIds: null };
+  }
+  return null;
+}
+
 /** The next command for the player `view` belongs to, or null when its turn is done. */
 export function nextAction(view: PlayerView, memo: AiMemo): SessionCommand | null {
   if (view.over) return null;
@@ -1258,6 +1356,11 @@ export function nextAction(view: PlayerView, memo: AiMemo): SessionCommand | nul
     if (switchable && city.production !== want && bump(memo, `c${city.id}`)) {
       return { type: 'setProduction', cityId: city.id, unitType: want };
     }
+  }
+
+  if (memo.tuning.overseas) {
+    const wake = wakeArrived(view, memo);
+    if (wake) return wake;
   }
 
   const ready = view.myUnits
@@ -1306,5 +1409,7 @@ export function nextAction(view: PlayerView, memo: AiMemo): SessionCommand | nul
       if (duty !== null && duty !== 'none' && bump(memo, `u${u.id}`)) return duty;
     }
   }
+  // Hard: last of all, transports with a warship about let go of their long orders.
+  if (memo.tuning.avoidPatrols) return transportAlert(view, memo);
   return null;
 }

@@ -174,6 +174,43 @@ describe('the war overseas', () => {
     expect(orderFor(s, t.id, 'normal')).toMatchObject({ unitId: t.id, orders: { target: { x: 15, y: 0 } } });
   });
 
+  /** Open water between our port (0,2) and an enemy city (29,2), with an enemy cruiser sighted at (x,y). */
+  const strait = (x: number, y: number) => {
+    const s = game(['.'.repeat(30), '.'.repeat(30), '*' + '.'.repeat(28) + '*', '.'.repeat(30), '.'.repeat(30)], [1, 0]);
+    const e = addUnit(s, 'cruiser', 0, x, y);
+    s.fog[1].lastSeen[e.id] = { unitId: e.id, type: 'cruiser', owner: 0, x, y, turnSeen: s.turn };
+    return s;
+  };
+  const loaded = (s: GameState, x: number, y: number, patch = {}) => {
+    const t = addUnit(s, 'transport', 1, x, y, patch);
+    addUnit(s, 'army', 1, x, y, { carriedBy: t.id });
+    return t;
+  };
+
+  it('backs a transport away from a warship it is close to (Hard)', () => {
+    const s = strait(12, 2);
+    const t = loaded(s, 10, 2);
+    const cmd = orderFor(s, t.id, 'hard') as { orders: { kind: string; target: { x: number; y: number } } };
+    expect(cmd.orders.kind).toBe('goto');
+    expect(Math.max(Math.abs(cmd.orders.target.x - 12), Math.abs(cmd.orders.target.y - 2))).toBeGreaterThan(2);
+  });
+
+  it('drops a long order when a warship is about, so it chooses again next turn (Hard)', () => {
+    const s = strait(14, 2);
+    const t = loaded(s, 8, 2, { movesLeft: 0, orders: { kind: 'goto', target: { x: 28, y: 2 } } });
+    expect(orderFor(s, t.id, 'hard')).toMatchObject({ unitId: t.id, orders: null });
+    expect(orderFor(s, t.id, 'normal')).toBeNull();
+    s.units.find((u) => u.id === t.id)!.x = 1; // far from the warship: sail on
+    expect(orderFor(s, t.id, 'hard')).toBeNull();
+  });
+
+  it('wakes the armies of a transport that arrives at an enemy city with no moves left', () => {
+    const s = strait(14, 4);
+    const t = loaded(s, 28, 1, { movesLeft: 0 });
+    s.units.find((u) => u.carriedBy === t.id)!.orders = { kind: 'sentry' };
+    expect(orderFor(s, t.id, 'normal')).toMatchObject({ type: 'unload', transportId: t.id });
+  });
+
   it('hunts an invader near its cities (Hard)', () => {
     const s = game(['*########*', '##########'], [1, 0]);
     const a = addUnit(s, 'army', 1, 1, 0);
