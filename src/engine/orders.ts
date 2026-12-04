@@ -425,10 +425,11 @@ export function executeOrders(
         }
         return;
       }
-      if (o.kind === 'patrol') {
-        if (o.loop && o.loop.length > 0) o.leg = ((o.leg ?? 0) + 1) % (o.loop.length + 1); // on to the next corner, then home
-        else o.toB = !o.toB;
-      }
+      // Nowhere else to head for: wait, orders kept. This happens when a carrier sails onto the far end of the patrol
+      // tied to it; going round again would never use a move, and never end.
+      if (o.kind !== 'patrol' || [o.a, ...(o.loop?.length ? o.loop : [o.b])].every((p) => p.x === u.x && p.y === u.y)) return;
+      if (o.loop && o.loop.length > 0) o.leg = ((o.leg ?? 0) + 1) % (o.loop.length + 1); // on to the next corner, then home
+      else o.toB = !o.toB;
       continue;
     }
     if (o.kind === 'patrol' && u.fuel !== null) {
