@@ -141,6 +141,9 @@ function warshipFor(view: PlayerView, t: AiTuning, ships: number, city: City): U
   return n >= 8 ? 'battleship' : n >= 4 ? 'cruiser' : 'destroyer';
 }
 
+/** Hard, with armies piling up: the fleet may grow to this many times its usual limit. */
+const SURPLUS_FLEET = 2;
+
 /** Hard: fighters the carrier sails with, the empire it needs first, and how far its fighters patrol from it. */
 const CARRIER_AIR = 2;
 const CARRIER_FROM_CITIES = 5;
@@ -228,7 +231,12 @@ export function wantedProduction(view: PlayerView, city: City, port: City | null
     if (portReady && ships < wantedWarships(view, t)) return warshipFor(view, t, ships, city);
   }
   // Far more armies wait for ships than could be shipped for a long while: build no more until the queue shrinks.
-  if (t.overseas && armySurplus(view) && !threatened(view, city)) return null;
+  if (t.overseas && armySurplus(view) && !threatened(view, city)) {
+    // Hard: the spare shipyards build up the fleet that clears the way for those armies.
+    if (!t.hunting || !cityOnSea(view, city) || wantedWarships(view, t) === 0) return null;
+    const ships = warshipsOwnedOrBuilding(view) - (isFleet(city.production) ? 1 : 0);
+    return ships < t.maxWarships * SURPLUS_FLEET ? warshipFor(view, t, ships, city) : null;
+  }
   // Hard builds Armor in every third city when the Advanced units rule is on, to crack held cities.
   if (t.armor && view.rules.advancedUnits && city.id % 3 === 0) return 'armor';
   return 'army';
@@ -958,13 +966,40 @@ const RALLY_NEAR = 3;
 /** Ships in enemy waters hunt enemy ships seen within this many turns. */
 const HUNT_ORDER_MEMORY = 10;
 
+/** Hard: enemy warships seen within this many turns, this near an enemy city or one of our transports, are hunted down. */
+const CONTROL_MEMORY = 6;
+const CONTROL_ZONE = 15;
+/** The most ships a task force waits for, however many enemies it is to meet. */
+const FORCE_MAX = 6;
+
+/**
+ * Sea control: the enemy warship in the way (near their coast or our transports) that this ship can get to soonest, as
+ * the square beside it and the number of enemy ships thereabouts; null when none is known.
+ */
+function controlTarget(view: PlayerView, dist: Map<number, number>): { sq: Pos; foes: number } | null {
+  const foeCities = view.knownCities.filter((c) => c.owner !== null && isFoe(view, c.owner));
+  const lanes: Pos[] = [...foeCities, ...view.myUnits.filter((u) => u.type === 'transport')];
+  const threats = view.enemies.filter((e) => UNIT_STATS[e.type].domain === 'sea' && e.type !== 'transport'
+    && e.turnSeen >= view.turn - CONTROL_MEMORY && lanes.some((p) => chebyshev(geo(view), e, p) <= CONTROL_ZONE));
+  let best: { sq: Pos; d: number; at: Pos } | null = null;
+  for (const e of threats) {
+    for (const n of neighbors(geo(view), e.x, e.y)) {
+      const d = dist.get(n.y * view.width + n.x);
+      if (d !== undefined && d > 0 && (best === null || d < best.d)) best = { sq: n, d, at: e };
+    }
+  }
+  if (!best) return null;
+  const at = best.at;
+  return { sq: best.sq, foes: threats.filter((e) => chebyshev(geo(view), e, at) <= FORCE_RADIUS).length };
+}
+
 /**
  * Orders for a warship that is not needed at home: sail to the water by the nearest enemy player's city it can reach
  * (Hard gathers a task force by the port first), or go looking for one when none is known. 'none' means the ship keeps to its usual duties: it is home guard,
  * already in enemy waters (where Hard hunts), or no enemy coast can be reached. null: wait where it is.
  */
 function sortieOrders(view: PlayerView, u: Unit, t: AiTuning): SessionCommand | null | 'none' {
-  const fleet = view.myUnits.filter((w) => isWarship(w.type) && w.carriedBy === null).sort((a, b) => a.id - b.id);
+  const fleet = view.myUnits.filter((w) => isFleet(w.type) && w.carriedBy === null).sort((a, b) => a.id - b.id);
   const guard = homeGuard(fleet.length);
   if (fleet.findIndex((w) => w.id === u.id) < guard) return 'none';
   const enemy = view.knownCities.filter((c) => c.owner !== null && isFoe(view, c.owner));
@@ -975,8 +1010,10 @@ function sortieOrders(view: PlayerView, u: Unit, t: AiTuning): SessionCommand | 
       && neighbors(geo(view), e.x, e.y).some((n) => (dist.get(n.y * view.width + n.x) ?? 0) > 0));
     return prey && u.orders?.kind !== 'hunt' ? setOrders(u, { kind: 'hunt' }) : 'none';
   }
-  let goal: { sq: Pos; d: number } | null = null;
-  for (const [i, d] of dist) {
+  // Hard clears the sea first: enemy warships in the way come before their coast.
+  const control = t.hunting ? controlTarget(view, dist) : null;
+  let goal: { sq: Pos; d: number } | null = control ? { sq: control.sq, d: 0 } : null;
+  for (const [i, d] of control ? [] : dist) {
     if (d <= 0 || (goal !== null && d >= goal.d)) continue;
     const sq = { x: i % view.width, y: Math.floor(i / view.width) };
     if (view.terrain[i] === 'water' && enemy.some((c) => chebyshev(geo(view), sq, c) <= 2)) goal = { sq, d };
@@ -988,7 +1025,9 @@ function sortieOrders(view: PlayerView, u: Unit, t: AiTuning): SessionCommand | 
   }
   const together = fleet.slice(guard).filter((w) => w.damage === 0 && chebyshev(geo(view), u, w) <= FORCE_RADIUS).length;
   const port = portCity(view);
-  if (together < t.taskForce && port && !onStation(port)) {
+  // Enough to meet what is known to be there, as far as the fleet allows.
+  const need = control ? Math.min(Math.max(t.taskForce, control.foes + 1), FORCE_MAX, fleet.length - guard) : t.taskForce;
+  if (together < need && port && !onStation(port)) {
     // Gather by the port and wait there for company.
     if (chebyshev(geo(view), u, port) <= RALLY_NEAR) return u.orders?.kind === 'sentry' ? null : setOrders(u, { kind: 'sentry' });
     const home = nearestApproachTo(view, dist, port);
@@ -1383,14 +1422,16 @@ export function nextAction(view: PlayerView, memo: AiMemo): SessionCommand | nul
     }
     const wake = wakeWaiting(view, memo);
     if (wake) return wake;
-    // Warships keeping watch are sent to sea war once they can be spared.
+    // Warships keeping watch are sent to sea war once they can be spared. A patrol has used up the ship's moves before
+    // the computer gets to think, so those without moves are looked at too (once a turn); new orders start next turn.
     const watching = view.myUnits
-      .filter((u) => isWarship(u.type) && u.movesLeft > 0 && u.damage === 0 && u.carriedBy === null
+      .filter((u) => isFleet(u.type) && u.damage === 0 && u.carriedBy === null
         && (u.orders?.kind === 'patrol' || u.orders?.kind === 'sentry'))
       .sort((a, b) => a.id - b.id);
     for (const u of watching) {
-      if ((memo.tries.get(`u${u.id}`) ?? 0) >= MAX_TRIES) continue;
-      if (memo.tuning.escorts && escortOrders(view, u, memo.tuning) !== 'none') continue; // escort duty comes first
+      if (memo.tries.has(`s${u.id}`) || (memo.tries.get(`u${u.id}`) ?? 0) >= MAX_TRIES) continue;
+      memo.tries.set(`s${u.id}`, 1);
+      if (memo.tuning.escorts && isWarship(u.type) && escortOrders(view, u, memo.tuning) !== 'none') continue; // escort duty comes first
       const cmd = sortieOrders(view, u, memo.tuning);
       if (cmd !== 'none' && cmd !== null && bump(memo, `u${u.id}`)) return cmd;
     }
@@ -1399,11 +1440,12 @@ export function nextAction(view: PlayerView, memo: AiMemo): SessionCommand | nul
   // Hard: warships on patrol (or idling on sentry) are pulled onto escort duty when a loaded transport is at sea.
   if (memo.tuning.escorts) {
     const busy = view.myUnits
-      .filter((u) => isWarship(u.type) && u.movesLeft > 0 && u.damage === 0 && u.carriedBy === null
+      .filter((u) => isWarship(u.type) && u.damage === 0 && u.carriedBy === null
         && (u.orders?.kind === 'patrol' || u.orders?.kind === 'sentry' || u.orders?.kind === 'explore' || u.orders?.kind === 'hunt'))
       .sort((a, b) => a.id - b.id);
     for (const u of busy) {
-      if ((memo.tries.get(`u${u.id}`) ?? 0) >= MAX_TRIES) continue;
+      if (memo.tries.has(`e${u.id}`) || (memo.tries.get(`u${u.id}`) ?? 0) >= MAX_TRIES) continue;
+      memo.tries.set(`e${u.id}`, 1);
       const duty = escortOrders(view, u, memo.tuning);
       if (duty === null && u.orders?.kind === 'patrol' && bump(memo, `u${u.id}`)) return setOrders(u, { kind: 'sentry' });
       if (duty !== null && duty !== 'none' && bump(memo, `u${u.id}`)) return duty;

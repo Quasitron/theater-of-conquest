@@ -31,6 +31,24 @@ function orderFor(s: GameState, id: number, level: Difficulty) {
 describe('spare warships', () => {
   const sea = () => game(['*' + '.'.repeat(38) + '*', '.'.repeat(40)], [1, 0]);
 
+  it('are taken off patrol even though the patrol has already used their moves (Normal)', () => {
+    const s = sea();
+    const patrol = { movesLeft: 0, orders: { kind: 'patrol' as const, a: { x: 2, y: 1 }, b: { x: 6, y: 1 }, toB: true } };
+    addUnit(s, 'destroyer', 1, 2, 1, patrol);
+    const sub = addUnit(s, 'submarine', 1, 3, 1, patrol);
+    expect(orderFor(s, sub.id, 'normal')).toMatchObject({ unitId: sub.id, orders: { kind: 'goto' } });
+  });
+
+  it('go after an enemy warship by its coast before the coast itself (Hard)', () => {
+    const s = sea();
+    const ships = [2, 3, 4, 5].map((x) => addUnit(s, 'battleship', 1, x, 1));
+    const e = addUnit(s, 'cruiser', 0, 28, 0);
+    s.fog[1].lastSeen[e.id] = { unitId: e.id, type: 'cruiser', owner: 0, x: 28, y: 0, turnSeen: s.turn - 4 };
+    const cmd = orderFor(s, ships[3].id, 'hard') as { orders: { kind: string; target: { x: number } } };
+    expect(cmd.orders.kind).toBe('goto');
+    expect(Math.abs(cmd.orders.target.x - 28)).toBeLessThanOrEqual(1);
+  });
+
   it('keep one of a small fleet at home and send others to the enemy coast (Normal)', () => {
     const s = sea();
     const ships = [2, 3, 4].map((x) => addUnit(s, 'destroyer', 1, x, 1));
@@ -164,6 +182,13 @@ describe('the war overseas', () => {
     pile(s, 40);
     expect(before).not.toBeNull();
     expect(['transport', 'destroyer', 'cruiser', 'battleship', 'submarine', null]).toContain(want());
+  });
+
+  it('turns the spare shipyards to warships while a great surplus waits (Hard)', () => {
+    const s = coast();
+    pile(s, 45);
+    const v = getPlayerView(s, 1);
+    expect(['transport', 'destroyer', 'cruiser', 'battleship', 'submarine']).toContain(wantedProduction(v, v.myCities[1], null, tuningFor('hard')));
   });
 
   it('fetches from a port that can fill the ship before a nearer one that cannot', () => {
