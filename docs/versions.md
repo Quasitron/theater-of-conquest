@@ -7,6 +7,7 @@ The title screen shows `Version X.Y.Z · build <hash> · <date>` (`src/ui/versio
 
 | Version | Date | What it covers |
 | --- | --- | --- |
+| 0.9.180 | 2026-12-04 | AI: Hard transports back away from sighted warships, keep a wider berth, wait in port when the way is blocked and call escorts (empty ones too). Normal and Hard armies go ashore as soon as their transport reaches an enemy city. |
 | 0.9.179 | 2026-12-03 | Allied and enemy unit pictures face the way they last moved (east or west), as your own did; the heading is now saved with the game and shown in the side panel. Rules version 56. |
 | 0.9.178 | 2026-12-03 | AI: spare armies spread over ports (about 12 each) instead of all collecting in one, transports favour long queues and full loads, and no armies are built during a large surplus. An Airbase no longer shows an order state. |
 | 0.9.177 | 2026-12-03 | Clicking an ally's unit shows it in the side panel, with the stack on its square and what it carries. Allied stacks carry a count badge on the map. |

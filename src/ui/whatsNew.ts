@@ -16,6 +16,13 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: 'ai-transport-evasion',
+    version: '0.9.180',
+    date: '2026-12-04',
+    title: 'The computer looks after its transports',
+    text: ['A Hard computer now backs its transports away from warships it has sighted, gives them a wider berth, waits in port when the way is blocked, and calls escorts to a threatened transport.', 'Computer armies on Normal and Hard also go ashore as soon as their transport reaches an enemy city.'],
+  },
+  {
     id: 'unit-heading',
     version: '0.9.179',
     date: '2026-12-03',
