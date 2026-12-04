@@ -566,7 +566,7 @@ export function GameScreen({ session, onQuit }: Props) {
     const log = session.log(view.me);
     const seen = soundSeen.current;
     if (seen && seen.me === view.me && log.length > seen.count) {
-      let sounds = soundsForEvents(log.slice(seen.count).map((l) => l.event), view.me, { promoteLater: getCombatMode() === 'animated' });
+      let sounds = soundsForEvents(log.slice(seen.count).map((l) => l.event), view.me, { promoteLater: getCombatMode() === 'animated', allies: view.allies });
       // The turn ping is only for a quiet turn start: a production screen or the Combat report opening says it already.
       if (sounds.includes('turn') && (
         battlesAgainstMe(log, view.me, names, lookup).length > 0

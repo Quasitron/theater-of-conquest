@@ -16,6 +16,13 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: 'team-win-music',
+    version: '0.9.182',
+    date: '2026-12-04',
+    title: 'Fixed: team victories sound like victories',
+    text: ['Winning as part of a team could play the defeat music. Everyone on the winning team now hears the victory trumpets.'],
+  },
+  {
     id: 'carrier-patrol-freeze',
     version: '0.9.181',
     date: '2026-12-04',

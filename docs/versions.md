@@ -7,6 +7,7 @@ The title screen shows `Version X.Y.Z · build <hash> · <date>` (`src/ui/versio
 
 | Version | Date | What it covers |
 | --- | --- | --- |
+| 0.9.182 | 2026-12-04 | Fixed: a team victory played the defeat music unless you held the team's lowest seat. |
 | 0.9.181 | 2026-12-04 | Fixed: End Turn froze the game when a carrier had sailed onto the far end of a patrol flown from it (the patrol looped for ever). The aircraft now waits with its orders. |
 | 0.9.180 | 2026-12-04 | AI: Hard transports back away from sighted warships, keep a wider berth, wait in port when the way is blocked and call escorts (empty ones too). Normal and Hard armies go ashore as soon as their transport reaches an enemy city. |
 | 0.9.179 | 2026-12-03 | Allied and enemy unit pictures face the way they last moved (east or west), as your own did; the heading is now saved with the game and shown in the side panel. Rules version 56. |
