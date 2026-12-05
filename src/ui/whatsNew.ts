@@ -16,6 +16,13 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: 'east-asia-balance',
+    version: '0.9.186',
+    date: '2026-12-05',
+    title: 'East Asia rebalanced',
+    text: ['East Asia now has seven evenly matched homes: North China, South China, West China, Japan, Korea, Russia and Mongolia.', 'Each reaches about 18 or more cities on foot ahead of its rivals within 30 turns. Taiwan is now a neutral prize. Games already saved keep their old map.'],
+  },
+  {
     id: 'ipad-saving',
     version: '0.9.185',
     date: '2026-12-05',

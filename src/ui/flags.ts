@@ -11,6 +11,8 @@ const FLAG_CODES: Record<string, string> = {
   'South Africa': 'za', 'South Korea': 'kr', 'Spain': 'es', 'Sri Lanka': 'lk', 'Sudan': 'sd', 'Sweden': 'se', 'Syria': 'sy',
   'Taiwan': 'tw', 'Tanzania': 'tz', 'Thailand': 'th', 'Tunisia': 'tn', 'Turkey': 'tr', 'Ukraine': 'ua', 'United Kingdom': 'gb',
   'United States of America': 'us', 'Union': 'us', 'Venezuela': 've', 'Vietnam': 'vn', 'Yemen': 'ye',
+  // The East Asia theater's divided China and united Korea.
+  'North China': 'cn', 'South China': 'cn', 'West China': 'cn', 'Korea': 'kr',
 };
 
 /** The flag picture of a country by name, or null when the name is not a known country (a player's own name, a random map). The Confederate States have their own. */

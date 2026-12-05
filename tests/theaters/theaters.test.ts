@@ -14,6 +14,30 @@ describe('historical theaters', () => {
     }
   });
 
+  it('gives every East Asia home plenty of cities on foot before its rivals', async () => {
+    const t = await loadTheater('east-asia');
+    expect(t.nations.map((n) => n.name).sort()).toEqual(['Japan', 'Korea', 'Mongolia', 'North China', 'Russia', 'South China', 'West China']);
+    // Turns on foot (an army steps one square, diagonals included) from each start to every land square.
+    const walk = t.nations.map((n) => {
+      const turns = new Map<number, number>([[t.cities[n.start].y * t.width + t.cities[n.start].x, 0]]);
+      for (const [at, d] of turns) {
+        const x = at % t.width, y = Math.floor(at / t.width);
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+          const a = x + dx, b = y + dy, k = b * t.width + a;
+          if (a >= 0 && b >= 0 && a < t.width && b < t.height && t.terrain[b][a] !== '~' && !turns.has(k)) turns.set(k, d + 1);
+        }
+      }
+      return turns;
+    });
+    for (let i = 0; i < walk.length; i++) {
+      const first = t.cities.filter((c) => {
+        const k = c.y * t.width + c.x, mine = walk[i].get(k) ?? Infinity;
+        return mine <= 30 && walk.every((w, j) => j === i || mine < (w.get(k) ?? Infinity));
+      });
+      expect(first.length, t.nations[i].name).toBeGreaterThanOrEqual(18);
+    }
+  });
+
   for (const summary of THEATERS) {
     describe(summary.name, () => {
       it('has a well-formed map: right size, every city on a city square, every nation starting in one of its own cities', async () => {
