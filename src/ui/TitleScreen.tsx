@@ -8,7 +8,8 @@ import { GameSession } from '../app/session';
 import { CLASSIC_RULES, MAX_PLAYERS, validateMapSize, type HouseRules } from '../engine';
 import { DEFAULT_WORLD, SIZE_PRESETS, type CityDensity, type Climate, type Landmass, type SizePreset, type WorldOptions } from '../mapgen';
 import { parseSaveAsync, type SaveStore, type SaveSummary, type SeatConfig } from '../storage';
-import { defaultSeats, loadNewGameSettings, saveNewGameSettings } from './newGameSettings';
+import { defaultSeats, loadNewGameSettings, saveNewGameSettings, withSeatColor } from './newGameSettings';
+import { COLOR_NAMES, PLAYER_COLORS } from './colors';
 import { pickFileText } from './exportFile';
 import { VERSION_LABEL } from './version';
 import { THEATERS, loadTheater, maxTheaterPlayers, theaterById, theaterWorld, type TheaterData } from '../theaters';
@@ -358,6 +359,12 @@ export function TitleScreen({ store, onStart }: Props) {
             <tr>
               <td />
               <td colSpan={2}>
+                <label>Colour{' '}
+                  <select aria-label={`Colour of ${s.name}`} title="Choosing another player's colour swaps the two" value={s.color}
+                    onChange={(e) => setSeats(withSeatColor(seats, i, (e.target as HTMLSelectElement).value))}>
+                    {PLAYER_COLORS.map((c, j) => <option value={c}>{COLOR_NAMES[j]}</option>)}
+                  </select>
+                </label>{' '}
                 {teamOn && (
                   <label>Team{' '}
                     <select aria-label={`Team of ${s.name}`} title="Players on the same team are allies" value={teamSetup.picks[i] ?? 'random'}

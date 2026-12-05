@@ -7,6 +7,7 @@ The title screen shows `Version X.Y.Z · build <hash> · <date>` (`src/ui/versio
 
 | Version | Date | What it covers |
 | --- | --- | --- |
+| 0.9.184 | 2026-12-04 | New Game: each player's colour can be chosen (choosing a taken one swaps). Saving retries when the browser database fails (seen on an iPad), waits for the write to commit, and the failure message suggests Export. |
 | 0.9.183 | 2026-12-04 | AI sea control: computer warships and submarines are taken off patrol (they were stuck on it) and sail for enemy seas; Hard first hunts enemy warships near the enemy coast or its transports, and builds up to twice the fleet while armies wait for ships. |
 | 0.9.182 | 2026-12-04 | Fixed: a team victory played the defeat music unless you held the team's lowest seat. |
 | 0.9.181 | 2026-12-04 | Fixed: End Turn froze the game when a carrier had sailed onto the far end of a patrol flown from it (the patrol looped for ever). The aircraft now waits with its orders. |
