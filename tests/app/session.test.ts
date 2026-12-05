@@ -56,7 +56,7 @@ describe('GameSession', () => {
     const s = GameSession.create({ world, seed: 5, seats: [human('Ann'), idle('Bot')] }, store);
     const tick = () => new Promise((r) => setTimeout(r, 0));
     await tick();
-    expect(s.saveError).toBe('autosave failed: quota exceeded');
+    expect(s.saveError).toBe('autosave failed: quota exceeded. Use Export to keep your game.');
     store.failing = false;
     expect(s.act({ type: 'endTurn' })).toBeNull();
     await tick();
