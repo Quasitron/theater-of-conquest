@@ -16,6 +16,13 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: 'check-for-updates',
+    version: '0.9.187',
+    date: '2026-12-05',
+    title: 'Check for updates',
+    text: ['Settings now shows your version with a Check for updates button.', 'If there is a newer one, it downloads and a Reload bar appears. Your game is saved before it reloads.'],
+  },
+  {
     id: 'east-asia-balance',
     version: '0.9.186',
     date: '2026-12-05',

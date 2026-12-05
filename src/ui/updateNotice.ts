@@ -43,6 +43,62 @@ export function entryScript(html: string): string | null {
   return null;
 }
 
+const runningScript = () => entryScript([...document.scripts].map((s) => s.outerHTML).join('\n'));
+
+/** The page as the server has it now: the query keeps the offline worker from answering with its saved copy. */
+async function serverPage(): Promise<string> {
+  const response = await fetch(`/?check=${Date.now()}`, { cache: 'no-store' });
+  if (!response.ok) throw new Error(`the server answered ${response.status}`);
+  return response.text();
+}
+
+const TAKE_OVER_WAIT_MS = 60 * 1000;
+
+/** Has the offline worker download the new version and waits (not forever) for it to take over, so a reload is sure to get it. */
+async function fetchNewWorker(): Promise<void> {
+  if (!('serviceWorker' in navigator)) return;
+  try {
+    const registration = await navigator.serviceWorker.getRegistration();
+    if (!registration) return;
+    const takenOver = new Promise((resolve) => navigator.serviceWorker.addEventListener('controllerchange', resolve, { once: true }));
+    await registration.update();
+    if (!registration.installing && !registration.waiting) return;
+    await Promise.race([takenOver, new Promise((resolve) => setTimeout(resolve, TAKE_OVER_WAIT_MS))]);
+  } catch { /* the reload still asks the server for the page first */ }
+}
+
+export type UpdateCheck = 'current' | 'found' | 'failed';
+
+/** What a check needs from the browser; tests pass their own. */
+export interface UpdateSource {
+  running: () => string | null;
+  server: () => Promise<string>;
+  download: () => Promise<void>;
+}
+
+/**
+ * The player's own "Check for updates": asks the server which version it has. A new one is downloaded and then
+ * announced like any other (the Reload bar). 'failed' means it could not tell, usually for lack of a connection.
+ */
+export async function checkForUpdate(
+  onDownloading: () => void = () => {},
+  source: UpdateSource = { running: runningScript, server: serverPage, download: fetchNewWorker },
+): Promise<UpdateCheck> {
+  let running: string | null, latest: string | null;
+  try {
+    running = source.running();
+    latest = entryScript(await source.server());
+  } catch {
+    return 'failed';
+  }
+  if (!running || !latest) return 'failed';
+  if (running === latest) return 'current';
+  onDownloading();
+  await source.download();
+  markUpdateReady();
+  return 'found';
+}
+
 /**
  * Whether the version the worker has just taken over with differs from the code this page is running. A reload gets the
  * newest page from the network even before the worker has switched, so the page can already be up to date when the
@@ -50,7 +106,7 @@ export function entryScript(html: string): string | null {
  */
 async function newVersionWaiting(): Promise<boolean> {
   try {
-    const running = entryScript([...document.scripts].map((s) => s.outerHTML).join('\n'));
+    const running = runningScript();
     const latest = entryScript(await (await fetch('/')).text());
     return !running || !latest || running !== latest;
   } catch {

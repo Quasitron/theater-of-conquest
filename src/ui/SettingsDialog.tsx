@@ -8,6 +8,7 @@ import {
   type CombatMode, type ReplayPace,
 } from './combatMode';
 import { PlacedDialog } from './LeaderLine';
+import { UpdateCheckRow } from './UpdateCheckRow';
 
 interface Props {
   onClose: () => void;
@@ -110,6 +111,7 @@ export function SettingsDialog({ onClose }: Props) {
           {' '}Always open the Combat report when the replay ends (it opens anyway if some fights were left out)
         </label>
       </p>
+      <UpdateCheckRow />
       <div class="picker-actions">
         <button disabled={!s.enabled} onClick={(e) => { blur(e); playAll(['produce-army', 'shot', 'explosion', 'capture']); }}>Test</button>
         <button class="primary" onClick={(e) => { blur(e); onClose(); }}>Close</button>

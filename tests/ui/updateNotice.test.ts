@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { entryScript, isUpdateReady, markUpdateReady, onUpdateReady, resetUpdateReady } from '../../src/ui/updateNotice';
+import { checkForUpdate, entryScript,isUpdateReady, markUpdateReady, onUpdateReady, resetUpdateReady } from '../../src/ui/updateNotice';
 
 beforeEach(() => resetUpdateReady());
 
@@ -24,6 +24,22 @@ describe('update notice', () => {
     expect(entryScript(page('CpPl3hEy'))).not.toBe(entryScript(page('D5p69Gxw')));
     expect(entryScript('<head><script src="https://example.com/a.js"></script></head>')).toBeNull();
     expect(entryScript('')).toBeNull();
+  });
+
+  it('checks the server on demand, downloading and announcing only a different build', async () => {
+    const page = (name: string) => `<script type="module" src="/assets/index-${name}.js"></script>`;
+    const download = vi.fn(async () => {});
+    const source = (server: () => Promise<string>) => ({ running: () => '/assets/index-old.js', server, download });
+    expect(await checkForUpdate(() => {}, source(async () => page('old')))).toBe('current');
+    expect(await checkForUpdate(() => {}, source(async () => { throw new Error('offline'); }))).toBe('failed');
+    expect(await checkForUpdate(() => {}, source(async () => '<p>not the game</p>'))).toBe('failed');
+    expect(download).not.toHaveBeenCalled();
+    expect(isUpdateReady()).toBe(false);
+    const downloading = vi.fn();
+    expect(await checkForUpdate(downloading, source(async () => page('new')))).toBe('found');
+    expect(downloading).toHaveBeenCalled();
+    expect(download).toHaveBeenCalled();
+    expect(isUpdateReady()).toBe(true);
   });
 
   it('stops telling a listener that has unsubscribed', () => {
