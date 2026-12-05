@@ -1723,7 +1723,7 @@ export function GameScreen({ session, onQuit }: Props) {
         <OrdersMenu view={view} unit={playing ? selectedUnit : null} at={null} onAction={doAction} onClose={() => {}} />
         <button onClick={(e) => { blur(e); save(session.name !== 'autosave'); }}>Save</button>
         <button onClick={(e) => { blur(e); save(false); }}>Save As…</button>
-        <button onClick={(e) => { blur(e); downloadSave(session.toSave()); session.markSaved(); }}>Export</button>
+        <button onClick={(e) => { blur(e); void downloadSave(session.toSave()).then((ok) => { if (ok) session.markSaved(); }); }}>Export</button>
         <button onClick={(e) => { blur(e); setManualOpen(true); }}>Manual</button>
         <WhatsNewButton news={whatsNew} />
         <button onClick={(e) => { blur(e); setSoundOpen(true); }}>Settings</button>

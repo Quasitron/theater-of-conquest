@@ -11,6 +11,7 @@ import { parseSaveAsync, type SaveStore, type SaveSummary, type SeatConfig } fro
 import { defaultSeats, loadNewGameSettings, saveNewGameSettings, withSeatColor } from './newGameSettings';
 import { COLOR_NAMES, PLAYER_COLORS } from './colors';
 import { pickFileText } from './exportFile';
+import { installedApp, isIos } from './platform';
 import { VERSION_LABEL } from './version';
 import { THEATERS, loadTheater, maxTheaterPlayers, theaterById, theaterWorld, type TheaterData } from '../theaters';
 import { MapPreview } from './MapPreview';
@@ -40,20 +41,9 @@ const randomSeed = () => Math.floor(Math.random() * 1_000_000_000);
  * that space is wide enough for its proportions (the title is under half the picture's width). Otherwise the whole picture
  * is fitted in.
  */
-/** True when the game runs as an installed app in its own window, where a page may close that window (a browser tab may not). */
-function installedApp(): boolean {
-  try {
-    return window.matchMedia('(display-mode: standalone)').matches || window.matchMedia('(display-mode: window-controls-overlay)').matches;
-  } catch {
-    return false;
-  }
-}
-
 /** iPhone and iPad web apps cannot close themselves (window.close does nothing there), so they get no Quit button. */
 export function canQuitApp(nav: { userAgent: string; maxTouchPoints: number }): boolean {
-  // An iPad asks for desktop sites, so it calls itself a Macintosh; only its touch screen gives it away.
-  const ios = /iPad|iPhone|iPod/.test(nav.userAgent) || (nav.userAgent.includes('Macintosh') && nav.maxTouchPoints > 1);
-  return !ios;
+  return !isIos(nav);
 }
 
 function artFills(): boolean {

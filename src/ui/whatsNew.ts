@@ -16,6 +16,13 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: 'ipad-saving',
+    version: '0.9.185',
+    date: '2026-12-05',
+    title: 'Saving and Export on iPad',
+    text: ['If the browser\'s database cannot be opened, games are now saved in a second place instead, and loaded from there.', 'In the iPhone and iPad web app, Export opens the share sheet, so you can choose Save to Files.'],
+  },
+  {
     id: 'seat-colours',
     version: '0.9.184',
     date: '2026-12-04',
