@@ -227,7 +227,7 @@ export class GameSession {
     }
     this.autosave().then(
       () => this.setSaveError(null),
-      (e: unknown) => this.setSaveError(`autosave failed: ${e instanceof Error ? e.message : String(e)}`),
+      (e: unknown) => this.setSaveError(`autosave failed: ${e instanceof Error ? e.message : String(e)}. Use Export to keep your game.`),
     );
   }
 

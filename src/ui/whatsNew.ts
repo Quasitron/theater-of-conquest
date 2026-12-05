@@ -16,6 +16,13 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: 'seat-colours',
+    version: '0.9.184',
+    date: '2026-12-04',
+    title: 'Choose your colour',
+    text: ['The New Game screen now has a Colour list for each player. Picking a colour someone else has swaps the two, so no two players share one.', 'Saving is also sturdier: if the browser fails to write a save, it tries again, and if it still cannot, the message reminds you to use Export.'],
+  },
+  {
     id: 'ai-sea-control',
     version: '0.9.183',
     date: '2026-12-04',

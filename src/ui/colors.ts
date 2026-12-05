@@ -4,7 +4,7 @@ import type { UnitType } from '../engine';
 export const PLAYER_COLORS = ['#d7263d', '#1b98e0', '#a0622d', '#2e933c', '#8e44ad', '#e8c547', '#14b8a6', '#ff7eb6'];
 
 /** What each player colour is called, in the same order as PLAYER_COLORS. */
-const COLOR_NAMES = ['Red', 'Blue', 'Brown', 'Green', 'Purple', 'Yellow', 'Teal', 'Pink'];
+export const COLOR_NAMES =['Red', 'Blue', 'Brown', 'Green', 'Purple', 'Yellow', 'Teal', 'Pink'];
 
 /** The name of a player's colour ("Blue"), or null when it is not one of the eight. */
 export function colorName(color: string): string | null {

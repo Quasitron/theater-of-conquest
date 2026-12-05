@@ -24,10 +24,20 @@ const STARTS: readonly WorldOptions['starts'][] = ['auto', 'separate', 'together
 const KINDS: readonly SeatConfig['kind'][] = ['human', 'ai', 'idle'];
 
 /** The seats a fresh form starts with: `n` of them, reusing the ones in `prev`. */
-export const defaultSeats = (n: number, prev: SeatConfig[]): SeatConfig[] =>
-  Array.from({ length: n }, (_, i) =>
-    prev[i] ?? { name: i === 0 ? 'Player 1' : `Player ${i + 1}`, kind: i === 0 ? 'human' : 'ai', color: PLAYER_COLORS[i] },
-  );
+export const defaultSeats = (n: number, prev: SeatConfig[]): SeatConfig[] => {
+  const seats = prev.slice(0, n);
+  while (seats.length < n) {
+    const i = seats.length;
+    // Its usual colour, or the first one nobody has chosen.
+    const color = [PLAYER_COLORS[i], ...PLAYER_COLORS].find((c) => !seats.some((s) => s.color === c)) ?? PLAYER_COLORS[i];
+    seats.push({ name: `Player ${i + 1}`, kind: i === 0 ? 'human' : 'ai', color });
+  }
+  return seats;
+};
+
+/** The seats with seat `i` in `color`; a seat that had that colour takes seat `i`'s old one, so no two share. */
+export const withSeatColor = (seats: SeatConfig[], i: number, color: string): SeatConfig[] =>
+  seats.map((s, j) => (j === i ? { ...s, color } : s.color === color ? { ...s, color: seats[i].color } : s));
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const isInt = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v);
