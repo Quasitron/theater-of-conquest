@@ -120,16 +120,39 @@ export const THEATERS = [
     id: 'east-asia',
     name: 'East Asia',
     wars: 'The Sino-Japanese Wars (1894–95, 1937–45) · The Russo-Japanese War (1904–05) · World War II in China · The Korean War (1950–53)',
-    notes: 'China, Korea and Japan around the Yellow Sea: great river valleys, the long Chinese coast, the Korean peninsula pointing at Japan, and the steppe and mountains behind.',
+    notes: 'China, Korea and Japan around the Yellow Sea: great river valleys, the long Chinese coast, the Korean peninsula pointing at Japan, and the steppe and mountains behind. China is split into North, South and West.',
     bbox: { west: 100, east: 145, south: 18, north: 55 },
     width: 90,
     landPerCity: 22,
+    citySpacing: 2,
     minNationCities: 3,
+    // Seven homes. China is three of them and the two Koreas are one; Taiwan, an island of three cities, is a prize rather than a home.
+    nationAreas: [
+      { name: 'South China', from: ['China'], boxes: [[108.5, 111.5, 18, 20.2]] }, // Hainan
+      { name: 'West China', from: ['China'], boxes: [[100, 110.5, 18, 34]] },
+      { name: 'South China', from: ['China', 'Hong Kong S.A.R.', 'Macau S.A.R'], boxes: [[110.5, 124, 18, 33]] },
+      { name: 'North China', from: ['China'], boxes: [[100, 145, 18, 55]] },
+      { name: 'Korea', from: ['North Korea', 'South Korea'], boxes: [[120, 132, 32, 44]] },
+    ],
+    startCity: { 'North China': 'Beijing', 'South China': 'Guangzhou', 'West China': 'Chengdu', Korea: 'Seoul', Japan: 'Tokyo', Russia: 'Vladivostok', Mongolia: 'Ulaanbaatar' },
+    mustHave: ['Beijing', 'Guangzhou', 'Chengdu', 'Seoul', 'Tokyo', 'Vladivostok', 'Ulaanbaatar'],
+    // A transport takes 30 turns to build, so each home's share of the cities is set by what it can reach on foot.
+    cityZones: [
+      { nations: ['Japan'], cities: 22 },
+      { nations: ['Korea'], cities: 20 },
+      { nations: ['North China'], cities: 32 },
+      { nations: ['South China'], cities: 18 },
+      { nations: ['West China'], cities: 28 },
+      { nations: ['Russia'], cities: 28 },
+      { nations: ['Mongolia'], cities: 18 },
+      { nations: ['Taiwan'], cities: 4 },
+      { cities: 14 },
+    ],
     roughMean: 1300, // the Mongolian and Tibetan plateaus are high but not all rough
     roughPeak: 2300,
     mountainMean: 2200,
     mountainPeak: 3200,
-    startNations: ['China', 'Japan', 'South Korea', 'North Korea', 'Mongolia', 'Russia', 'Taiwan'],
+    startNations: ['North China', 'South China', 'West China', 'Japan', 'Korea', 'Russia', 'Mongolia'],
   },
   {
     id: 'korea',

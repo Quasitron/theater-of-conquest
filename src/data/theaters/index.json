@@ -100,19 +100,19 @@
   "id": "east-asia",
   "name": "East Asia",
   "wars": "The Sino-Japanese Wars (1894–95, 1937–45) · The Russo-Japanese War (1904–05) · World War II in China · The Korean War (1950–53)",
-  "notes": "China, Korea and Japan around the Yellow Sea: great river valleys, the long Chinese coast, the Korean peninsula pointing at Japan, and the steppe and mountains behind.",
+  "notes": "China, Korea and Japan around the Yellow Sea: great river valleys, the long Chinese coast, the Korean peninsula pointing at Japan, and the steppe and mountains behind. China is split into North, South and West.",
   "width": 90,
   "height": 92,
   "wrap": false,
-  "cities": 229,
+  "cities": 182,
   "nations": [
-   "China",
+   "North China",
    "Russia",
+   "West China",
    "Japan",
-   "Mongolia",
-   "South Korea",
-   "North Korea",
-   "Taiwan"
+   "Korea",
+   "South China",
+   "Mongolia"
   ]
  },
  {
