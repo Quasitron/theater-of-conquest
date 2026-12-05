@@ -2,12 +2,12 @@ import { useEffect, useState } from 'preact/hooks';
 import { installAudioUnlock } from '../audio/engine';
 import { GAME_MUSIC_FADE_MS, GAME_MUSIC_HOLD_MS, startMusic, stopMusic } from '../audio/music';
 import { GameSession } from '../app/session';
-import { IndexedDbSaveStore } from '../storage';
+import { CacheSaveStore, FallbackSaveStore, IndexedDbSaveStore } from '../storage';
 import { TitleScreen } from './TitleScreen';
 import { GameScreen } from './GameScreen';
 import { UpdateBanner } from './UpdateBanner';
 
-const store = new IndexedDbSaveStore();
+const store = new FallbackSaveStore(new IndexedDbSaveStore(), new CacheSaveStore());
 
 export function App() {
   const [session, setSession] = useState<GameSession | null>(null);
