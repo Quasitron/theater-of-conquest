@@ -16,6 +16,13 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: 'sub-strike-escape',
+    version: '0.9.188',
+    date: '2026-12-08',
+    title: 'Submarines slip away more carefully',
+    text: ['After a torpedo strike, a submarine now checks every square it can slip to and avoids those an enemy city, ship or aircraft can see.', 'If staying where it is is safer than anywhere beside it, it stays.'],
+  },
+  {
     id: 'check-for-updates',
     version: '0.9.187',
     date: '2026-12-05',

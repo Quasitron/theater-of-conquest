@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { STRIKE_CHANCE, isStrikeTarget } from '../../src/engine';
 import { attackUnit } from '../../src/engine/attack';
 import { hitsOf } from '../../src/engine/units';
+import { canPlayerSeeUnit } from '../../src/engine/fog';
 import type { GameEvent } from '../../src/engine';
 import { addUnit, fixedRng, makeGame } from '../helpers';
 
@@ -84,6 +85,16 @@ describe('Submarine strike (house rule)', () => {
     attackUnit(s, fixedRng(0.999), sub, foe, ev);
     expect(ev.find((e) => e.type === 'combat')).not.toMatchObject({ strike: true });
     expect(s.units.some((u) => u.id === sub.id)).toBe(false); // lost the fight
+  });
+
+  it('slips out of sight of an enemy city when it can', () => {
+    // The enemy city at (2, 1) sees the straight-away square (3, 2), but not (3, 3).
+    const s = makeGame(['*.........', '..*.......', '..........', '..........', '.........*'], { rules: ON, starts: [2, 1] });
+    const sub = addUnit(s, 'submarine', 0, 4, 2);
+    const foe = addUnit(s, 'battleship', 1, 5, 2);
+    attackUnit(s, fixedRng(0), sub, foe, []);
+    expect(sub.y).toBe(3);
+    expect(canPlayerSeeUnit(s, 1, sub)).toBe(false);
   });
 
   it('a sub with nowhere to slip to stays put', () => {
