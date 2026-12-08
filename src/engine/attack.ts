@@ -35,21 +35,32 @@ function canOccupy(s: GameState, att: Unit, target: { x: number; y: number }): b
 }
 
 /**
- * Where a submarine slips to after its salvo: an open sea square next to it that is two squares from the target
- * (directly away, or alongside), preferring one with the fewest enemy units around it; null if there is none.
+ * Where a submarine slips to after its salvo: the safest open sea square next to it (or the one it is on). In order:
+ * out of every enemy's sight (their cities as well as their ships and aircraft), then two squares from the target,
+ * then within reach of as few enemy sub hunters as possible, with the fewest enemies alongside, directly away.
+ * Null means it is safest where it is, or has nowhere to go.
  */
 function withdrawSquare(s: GameState, sub: Unit, foe: Unit): { x: number; y: number } | null {
+  const enemies = s.units.filter((u) => u.carriedBy === null && !areFriendly(s, u.owner, sub.owner));
+  const sides = s.fog.map((_, pid) => pid).filter((pid) => !areFriendly(s, pid, sub.owner));
+  const score = (p: { x: number; y: number }): number => {
+    const seen = sides.some((pid) => canPlayerSeeUnit(s, pid, { ...sub, x: p.x, y: p.y }));
+    const beside = chebyshev(s, p, foe) < 2;
+    const hunters = enemies.filter((u) => UNIT_STATS[u.type].seesSubs && chebyshev(s, u, p) <= UNIT_STATS[u.type].move + 1).length;
+    const near = enemies.filter((u) => chebyshev(s, u, p) <= 1).length;
+    const away = (p.x - foe.x) * (sub.x - foe.x) + (p.y - foe.y) * (sub.y - foe.y) > 0;
+    return (seen ? 100000 : 0) + (beside ? 10000 : 0) + hunters * 100 + near * 10 + (away ? 0 : 1);
+  };
   let best: { x: number; y: number } | null = null;
-  let bestScore = Infinity;
+  let bestScore = score(sub);
   for (let dy = -1; dy <= 1; dy++) {
     for (let dx = -1; dx <= 1; dx++) {
       if (dx === 0 && dy === 0) continue;
       const p = normalize(s, sub.x + dx, sub.y + dy);
-      if (!p || terrainAt(s, p.x, p.y) !== 'water' || chebyshev(s, p, foe) < 2) continue;
+      if (!p || terrainAt(s, p.x, p.y) !== 'water') continue;
       if (topLevelUnitsAt(s, p.x, p.y).length > 0 || cityAt(s, p.x, p.y)) continue;
-      const near = s.units.filter((u) => u.carriedBy === null && !areFriendly(s, u.owner, sub.owner) && chebyshev(s, u, p) <= 1).length;
-      const score = near * 10 + (chebyshev(s, p, foe) === 2 && (p.x - foe.x) * (sub.x - foe.x) + (p.y - foe.y) * (sub.y - foe.y) > 0 ? 0 : 1);
-      if (score < bestScore) { bestScore = score; best = p; }
+      const value = score(p);
+      if (value < bestScore) { bestScore = value; best = p; }
     }
   }
   return best;
