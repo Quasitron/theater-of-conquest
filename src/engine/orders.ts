@@ -1,6 +1,6 @@
 import type { City, GameEvent, GameState, Orders, OrdersEndReason, PlayerId, Pos, Unit } from './types';
 import type { RandomSource } from './rng';
-import { UNIT_STATS, attackRating, canCarry, canHunt, fightRatings, hitsOf, isCrippled, isVehicle } from './units';
+import { UNIT_STATS, attackRating, canCarry, canHunt, canWaitForPickup, fightRatings, hitsOf, isCrippled, isVehicle } from './units';
 import { combatWinChance } from './combat';
 import { chebyshev, index, isCoastal, neighbors, reliefAt } from './map';
 import { canJoinStack, cargoOf, cityAt, hasRoomFor, isAtRefuelPoint, topLevelUnitsAt } from './query';
@@ -75,6 +75,7 @@ export function validateOrders(s: GameState, u: Unit, o: Orders): string | null 
   switch (o.kind) {
     case 'pickup':
       if (u.carriedBy !== null) return 'already aboard';
+      if (!canWaitForPickup(u.type)) return 'nothing picks this unit up';
       if (air && !isAtRefuelPoint(s, u)) return 'aircraft can only wait for pickup in a city or on a carrier';
       return null;
     case 'sentry':

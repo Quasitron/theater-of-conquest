@@ -16,6 +16,13 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: 'pickup-only-when-possible',
+    version: '0.9.189',
+    date: '2026-12-16',
+    title: 'Wait for Pickup only where it works',
+    text: ['Air Transports, Bombers and APCs no longer offer Wait for Pickup, since nothing ever comes to take them.', 'If one is already waiting in a saved game, give it Clear Orders.'],
+  },
+  {
     id: 'sub-strike-escape',
     version: '0.9.188',
     date: '2026-12-08',
