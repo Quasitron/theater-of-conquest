@@ -91,6 +91,14 @@ export function canFerry(type: UnitType): boolean {
   return UNIT_STATS[type].carries.length > 0 && UNIT_STATS[type].move > 0 && type !== 'carrier';
 }
 
+/**
+ * Whether anything ever comes to take a unit of this type, so Wait for Pickup means something: it needs a carrier that
+ * moves (an Airbase never does), and an Air Transport never takes an APC by itself.
+ */
+export function canWaitForPickup(type: UnitType): boolean {
+  return UNIT_TYPES.some((c) => UNIT_STATS[c].move > 0 && canCarry(c, type) && !(c === 'airCargo' && type === 'troopTransport'));
+}
+
 /** The cargo space these units take up (Armor takes two). */
 export function cargoUsed(cargo: readonly Pick<Unit, 'type'>[]): number {
   return cargo.reduce((n, c) => n + UNIT_STATS[c.type].slots, 0);

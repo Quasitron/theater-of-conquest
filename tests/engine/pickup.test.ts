@@ -28,6 +28,16 @@ const at = (s: GameState, u: Unit): Unit => s.units.find((x) => x.id === u.id)!;
 const wait = (s: GameState, u: Unit): GameState => run(s, { type: 'setOrders', player: 0, unitId: u.id, orders: { kind: 'pickup' } });
 
 describe('Wait for Pickup', () => {
+  it('is refused for units nothing ever comes to take', () => {
+    const s = game();
+    for (const type of ['airCargo', 'bomber', 'troopTransport'] as const) {
+      const u = addUnit(s, type, 0, 0, 1);
+      expect(refused(s, { type: 'setOrders', player: 0, unitId: u.id, orders: { kind: 'pickup' } })).toBe('nothing picks this unit up');
+    }
+    const fighter = addUnit(s, 'fighter', 0, 0, 1);
+    expect(refused(s, { type: 'setOrders', player: 0, unitId: fighter.id, orders: { kind: 'pickup' } })).toBe('accepted');
+  });
+
   it('is an order that sleeps without asking, and is refused aboard a carrier or for aircraft in the open', () => {
     let s = game();
     const army = addUnit(s, 'army', 0, 5, 1);

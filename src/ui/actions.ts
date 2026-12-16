@@ -1,4 +1,4 @@
-import { UNIT_STATS, UNIT_TYPES, canBecomeAirbase, canCarry, canFerry, canHunt, chebyshev, hostHasRoom, isVehicle, rankOf, unitDisplayName, type MapLike, type Orders, type PlayerView, type Pos, type Unit } from '../engine';
+import { UNIT_STATS, UNIT_TYPES, canBecomeAirbase, canCarry, canFerry, canWaitForPickup, canHunt, chebyshev, hostHasRoom, isVehicle, rankOf, unitDisplayName, type MapLike, type Orders, type PlayerView, type Pos, type Unit } from '../engine';
 import type { ActionId } from './keys';
 
 const inOwnCity = (v: PlayerView, u: Pick<Unit, 'x' | 'y'>) => v.myCities.some((c) => c.x === u.x && c.y === u.y);
@@ -93,7 +93,7 @@ export function availableActions(view: PlayerView, u: Unit): Record<ActionId, bo
     hunt: canHunt(u.type),
     sentry: !fixed && (!air || inCity || u.carriedBy !== null),
     // Wait asleep for a carrier to take the unit along (not aboard one already, and only units some carrier can take).
-    pickup: !fixed && u.carriedBy === null && (!air || inCity) && UNIT_TYPES.some((c) => canCarry(c, u.type)),
+    pickup: !fixed && u.carriedBy === null && (!air || inCity) && canWaitForPickup(u.type),
     // An Army or Armor on open land with a move left can turn itself into an Airbase (Advanced units rule); it is for good.
     airbase: view.rules.advancedUnits && canBecomeAirbase(u.type) && u.movesLeft > 0 && u.carriedBy === null && !inCity
       && view.terrain[u.y * view.width + u.x] === 'land'
