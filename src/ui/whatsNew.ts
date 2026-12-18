@@ -16,6 +16,13 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: 'korea-rebalance',
+    version: '0.9.190',
+    date: '2026-12-18',
+    title: 'A fairer Korea',
+    text: ['The Korea map now takes in much more of western Japan, so Japan has about as many cities to walk to as China and the two Koreas. Japan starts at Hiroshima.', 'This applies to new games; saved games keep their old map.'],
+  },
+  {
     id: 'pickup-only-when-possible',
     version: '0.9.189',
     date: '2026-12-16',
