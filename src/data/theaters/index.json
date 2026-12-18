@@ -120,14 +120,14 @@
   "name": "Korea",
   "wars": "The Korean War (1950–53) · The First Sino-Japanese War (1894–95) · The Russo-Japanese War (1904–05) · The Japanese invasions of Korea (1592–98)",
   "notes": "A small, fast theater: one mountainous peninsula between China, Japan and the sea, with the Yalu and Han rivers and Inchon and Pusan on the coast. A good first map to learn on.",
-  "width": 50,
-  "height": 74,
+  "width": 66,
+  "height": 81,
   "wrap": false,
-  "cities": 56,
+  "cities": 63,
   "nations": [
    "China",
-   "North Korea",
    "South Korea",
+   "North Korea",
    "Japan"
   ]
  },

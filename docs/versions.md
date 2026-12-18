@@ -7,6 +7,7 @@ The title screen shows `Version X.Y.Z · build <hash> · <date>` (`src/ui/versio
 
 | Version | Date | What it covers |
 | --- | --- | --- |
+| 0.9.190 | 2026-12-18 | Korea theater rebalanced: the map reaches east to Himeji and south past Kumamoto, so Japan has 14 cities on foot (was 4) against 13 to 16 for China and the Koreas. New map 66x81; Japan starts at Hiroshima. |
 | 0.9.189 | 2026-12-16 | Wait for Pickup is offered and accepted only for units a carrier can come for (not Air Transport, Bomber or APC). Rules version 58. |
 | 0.9.188 | 2026-12-08 | Submarine strike: the escape square is chosen out of enemy sight (cities included) first, then clear of the target, then by fewest sub hunters in reach; the sub may stay put. Rules version 57. |
 | 0.9.187 | 2026-12-05 | Settings: the version and a Check for updates button, which asks the server (past the offline worker's saved copy), downloads a newer build and shows the Reload bar, even after Later. |
