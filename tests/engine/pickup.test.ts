@@ -96,6 +96,47 @@ describe('Wait for Pickup', () => {
   });
 });
 
+describe('Orders for new units', () => {
+  const build = (s: GameState, type: 'army' | 'transport' | 'fighter', orders: 'sentry' | 'pickup' | 'explore' | 'hunt' | null): GameState => {
+    const id = s.cities[0].id;
+    s = run(s, { type: 'setProduction', player: 0, cityId: id, unitType: type });
+    s = run(s, { type: 'setNewUnitOrders', player: 0, cityId: id, orders });
+    s.cities[0].progress = 100;
+    return round(s);
+  };
+  const built = (s: GameState, type: string): Unit => s.units.find((u) => u.owner === 0 && u.type === type)!;
+
+  it('are given to each unit the city builds', () => {
+    for (const kind of ['sentry', 'pickup'] as const) expect(built(build(game(), 'army', kind), 'army').orders).toEqual({ kind });
+    expect(built(build(game(), 'army', null), 'army').orders).toBeNull();
+  });
+
+  it('are left out for a unit that cannot follow them', () => {
+    expect(built(build(game(), 'fighter', 'explore'), 'fighter').orders).toBeNull();
+  });
+
+  it('give way to a route for that unit type', () => {
+    let s = game();
+    s.cities[1].owner = 0;
+    const route = { destId: s.cities[1].id, types: ['army' as const], blockWait: 3, arrival: 'wait' as const };
+    s = run(s, { type: 'setRoutes', player: 0, cityId: s.cities[0].id, routes: [route] });
+    expect(built(build(s, 'army', 'sentry'), 'army').orders).toMatchObject({ kind: 'goto', routeCity: s.cities[1].id });
+  });
+
+  it('can only be set on your own city, and lapse when it changes hands', () => {
+    let s = game();
+    const id = s.cities[0].id;
+    expect(refused(s, { type: 'setNewUnitOrders', player: 0, cityId: s.cities[1].id, orders: 'sentry' })).toBe('not your city');
+    s = run(s, { type: 'setNewUnitOrders', player: 0, cityId: id, orders: 'sentry' });
+    s.cities[0].newUnitOrders!.by = 1;
+    s.cities[0].production = 'army';
+    s.cities[0].progress = 100;
+    s = round(s);
+    expect(built(s, 'army').orders).toBeNull();
+    expect(s.cities[0].newUnitOrders).toBeUndefined();
+  });
+});
+
 describe('Older games', () => {
   it('turn sentried units in a city or beside an Airbase into Wait for Pickup, and Sentry-on-arrival routes too', () => {
     const s = game();

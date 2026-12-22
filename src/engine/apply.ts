@@ -4,7 +4,7 @@ import { UNIT_STATS, UNIT_TYPES, buildableTypes, canBecomeAirbase } from './unit
 import { cargoOf, cityAt, destroyUnit, topLevelUnitsAt, unitById } from './query';
 import { moveUnit } from './movement';
 import { terrainAt } from './map';
-import { setNextProduction, setProduction } from './production';
+import { setNewUnitOrders, setNextProduction, setProduction } from './production';
 import { endTurn, resign } from './turn';
 import { catchSpies, updateFog } from './fog';
 import { hurtGarrison, incitePeople, sabotageCity } from './spy';
@@ -189,6 +189,13 @@ export function apply(state: GameState, cmd: Command, inPlace = false): ApplyRes
       else if (cmd.unitType !== null && !UNIT_TYPES.includes(cmd.unitType)) error = 'unknown unit type';
       else if (cmd.unitType !== null && !buildableTypes(s.rules).includes(cmd.unitType)) error = 'that unit is not in this game';
       else error = setNextProduction(s, c, cmd.unitType);
+      break;
+    }
+    case 'setNewUnitOrders': {
+      const c = s.cities.find((x) => x.id === cmd.cityId);
+      if (!c) error = 'no such city';
+      else if (c.owner !== actor) error = 'not your city';
+      else error = setNewUnitOrders(c, actor, cmd.orders);
       break;
     }
     case 'disband': {
