@@ -16,6 +16,13 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: 'new-unit-orders',
+    version: '0.9.191',
+    date: '2026-12-22',
+    title: 'Orders for new units',
+    text: ['A city can now give each unit it builds its orders: Sentry, Wait for Pickup, Explore or Hunt. Pick them from the New units menu on the production screen.', 'No orders is still the default, and a route from the city comes first.'],
+  },
+  {
     id: 'korea-rebalance',
     version: '0.9.190',
     date: '2026-12-18',

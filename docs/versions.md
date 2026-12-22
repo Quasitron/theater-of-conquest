@@ -7,6 +7,7 @@ The title screen shows `Version X.Y.Z · build <hash> · <date>` (`src/ui/versio
 
 | Version | Date | What it covers |
 | --- | --- | --- |
+| 0.9.191 | 2026-12-22 | Production screen: New units menu gives each unit a city builds Sentry, Wait for Pickup, Explore or Hunt (default none). A route for that unit type comes first; units that cannot follow the order get none; lapses when the city changes hands. Rules version 59. |
 | 0.9.190 | 2026-12-18 | Korea theater rebalanced: the map reaches east to Himeji and south past Kumamoto, so Japan has 14 cities on foot (was 4) against 13 to 16 for China and the Koreas. New map 66x81; Japan starts at Hiroshima. |
 | 0.9.189 | 2026-12-16 | Wait for Pickup is offered and accepted only for units a carrier can come for (not Air Transport, Bomber or APC). Rules version 58. |
 | 0.9.188 | 2026-12-08 | Submarine strike: the escape square is chosen out of enemy sight (cities included) first, then clear of the target, then by fewest sub hunters in reach; the sub may stay put. Rules version 57. |

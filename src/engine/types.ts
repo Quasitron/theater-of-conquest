@@ -98,6 +98,9 @@ export type OrdersEndReason =
   | 'arrived' | 'blocked' | 'enemySighted' | 'lowFuel' | 'nothingToExplore' | 'nothingToHunt' | 'vehicleAboard' |'cityFound' | 'returning' | 'destinationLost' | 'dropHeld'
   | 'baseLost' | 'baseOutOfRange' | 'repaired' | 'cityLost' | 'escortLost' | 'crippled';
 
+/** Orders a city can give each unit it builds. */
+export type NewUnitOrder = 'sentry' | 'pickup' | 'explore' | 'hunt';
+
 /**
  * A standing route of a city or Airbase: matching units that a city builds, or that arrive there, head for the
  * destination. `destId` is a city id, or (Airbase routes only) an Airbase written as -(unit id) - 1.
@@ -151,6 +154,8 @@ export interface City {
   capital?: boolean;
   /** The city's standing routes (each unit type is on at most one). Saves from before 0.9.65 had a single `route`. */
   routes?: CityRoute[];
+  /** Orders given to each unit built here that no route takes; `by` set it, and it lapses if the city changes hands. */
+  newUnitOrders?: { kind: NewUnitOrder; by: PlayerId };
 }
 
 export interface Player {
@@ -222,6 +227,7 @@ export type Command =
   | { type: 'move'; player: PlayerId; unitId: number; dir: Dir }
   | { type: 'setProduction'; player: PlayerId; cityId: number; unitType: UnitType | null }
   | { type: 'setNextProduction'; player: PlayerId; cityId: number; unitType: UnitType | null }
+  | { type: 'setNewUnitOrders'; player: PlayerId; cityId: number; orders: NewUnitOrder | null }
   | { type: 'disband'; player: PlayerId; unitId: number }
   | { type: 'load'; player: PlayerId; transportId: number; unitIds: number[] }
   | { type: 'unload'; player: PlayerId; transportId: number; unitIds: number[] | null }

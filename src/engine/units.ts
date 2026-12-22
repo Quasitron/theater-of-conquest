@@ -1,4 +1,4 @@
-import type { Domain, Relief, Unit, UnitType } from './types';
+import type { Domain, NewUnitOrder, Relief, Unit, UnitType } from './types';
 
 export interface UnitStats {
   name: string;
@@ -137,6 +137,16 @@ export function doublesDefense(att: UnitType, def: UnitType, ground: Relief, arm
 }
 
 /** Whether a unit of this type can be told to Hunt: an Army, an Armor, or any warship (every ship but the Transport). */
+export const NEW_UNIT_ORDERS: NewUnitOrder[] = ['sentry', 'pickup', 'explore', 'hunt'];
+
+/** Whether a newly built unit of this type can be given the order in its city. */
+export function newUnitOrderFits(type: UnitType, order: NewUnitOrder): boolean {
+  if (order === 'pickup') return canWaitForPickup(type);
+  if (order === 'hunt') return canHunt(type);
+  if (order === 'explore') return type !== 'airbase' && UNIT_STATS[type].domain !== 'air';
+  return true;
+}
+
 export function canHunt(type: UnitType): boolean {
   return type === 'army' || type === 'armor' || (UNIT_STATS[type].domain === 'sea' && type !== 'transport');
 }

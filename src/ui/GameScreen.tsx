@@ -1972,6 +1972,7 @@ export function GameScreen({ session, onQuit }: Props) {
           key={openCityObj.id} view={view} city={openCityObj} anchor={anchorFor(openCityObj)} color={colors[view.me]} error={dialogError} startOnProduction={cityProduction}
           onPick={(unitType) => { act({ type: 'setProduction', cityId: openCityObj.id, unitType }, true); }}
           onSetNext={(unitType) => { act({ type: 'setNextProduction', cityId: openCityObj.id, unitType }, true); }}
+          onSetNewOrders={(orders) => { act({ type: 'setNewUnitOrders', cityId: openCityObj.id, orders }, true); }}
           onRename={(name) => { act({ type: 'renameCity', cityId: openCityObj.id, name }, true); }}
           onSetRoutes={(routes) => act({ type: 'setRoutes', cityId: openCityObj.id, routes }, true)}
           onSelectUnit={(id) => { const u = view.myUnits.find((x) => x.id === id); if (u) selectUnit(u); }}

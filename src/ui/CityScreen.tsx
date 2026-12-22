@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks';
 import {
-  CITY_STRENGTH_HITS, UNIT_STATS, buildableTypes, buildTime, warTornSpeedPercent, warTornTurnsLeft, garrisonBonus, pathMapFromView, rankOf, routeUnitTypes, unitDisplayName,
-  type City, type CityRoute, type PlayerView, type UnitType,
+  CITY_STRENGTH_HITS, NEW_UNIT_ORDERS, UNIT_STATS, newUnitOrderFits, buildableTypes, buildTime, warTornSpeedPercent, warTornTurnsLeft, garrisonBonus, pathMapFromView, rankOf, routeUnitTypes, unitDisplayName,
+  type City, type CityRoute, type NewUnitOrder, type PlayerView, type UnitType,
 } from '../engine';
 import { UNIT_GLYPH } from './colors';
 import { cityIsCoastal, inProductionCount, statsText, turnsToComplete } from './labels';
@@ -24,6 +24,8 @@ interface Props {
   onRename: (name: string) => void;
   /** Sets (or with null, clears) what the city builds after the current unit completes. */
   onSetNext?: (t: UnitType | null) => void;
+  /** Sets (or with null, clears) the orders each newly built unit gets. */
+  onSetNewOrders?: (o: NewUnitOrder | null) => void;
   /** Replaces the city's routes with this list (empty clears them). Returns true when it was accepted. */
   onSetRoutes?: (routes: Omit<CityRoute, 'by'>[]) => boolean;
   /** Mouse-only: selects a unit listed in the City view; the screen then closes. */
@@ -36,6 +38,8 @@ interface Props {
 }
 
 
+const NEW_ORDER_NAMES: Record<NewUnitOrder, string> = { sentry: 'Sentry', pickup: 'Wait for Pickup', explore: 'Explore', hunt: 'Hunt' };
+
 export function routeSummary(view: PlayerView, route: CityRoute, from: number): string {
   const dest = routeDestinations(view, from).find((c) => c.id === route.destId);
   const types = route.types.map((t) => UNIT_STATS[t].name).join(', ');
@@ -43,7 +47,7 @@ export function routeSummary(view: PlayerView, route: CityRoute, from: number): 
   return `${types} → ${dest ? dest.name : 'a lost destination'} (${on})`;
 }
 
-export function CityScreen({ view, city, anchor, color, error, onPick, onRename, onSetNext, onSetRoutes, onSelectUnit, onClose, startOnProduction = false, airbase = false }: Props) {
+export function CityScreen({ view, city, anchor, color, error, onPick, onRename, onSetNext, onSetNewOrders, onSetRoutes, onSelectUnit, onClose, startOnProduction = false, airbase = false }: Props) {
   const coastal = cityIsCoastal(view, city);
   const ROWS: (UnitType | null)[] = [null, ...buildableTypes(view.rules)];
   const usable = (t: UnitType | null) => t === null || coastal || UNIT_STATS[t].domain !== 'sea';
@@ -117,7 +121,7 @@ export function CityScreen({ view, city, anchor, color, error, onPick, onRename,
       return true;
     }
     const tag = (e.target as HTMLElement | null)?.tagName;
-    if (mode !== 'list' || tag === 'INPUT') return false;
+    if (mode !== 'list' || tag === 'INPUT' || tag === 'SELECT') return false;
     if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
       move(e.key === 'ArrowUp' ? -1 : 1);
       return true;
@@ -130,6 +134,7 @@ export function CityScreen({ view, city, anchor, color, error, onPick, onRename,
   };
 
   const shown = hover ?? cursor;
+  const newOrders = city.newUnitOrders?.by === view.me ? city.newUnitOrders.kind : null;
   const here = view.myUnits.filter((u) => u.x === city.x && u.y === city.y && u.carriedBy === null);
   const progress = city.production
     ? { type: city.production, done: city.progress, total: buildTime(city, city.production) }
@@ -210,6 +215,19 @@ export function CityScreen({ view, city, anchor, color, error, onPick, onRename,
               </select>
             </label>
           )}
+          {onSetNewOrders && cursor !== null && (
+            <label class="next-production">New units{' '}
+              <select value={newOrders ?? ''} aria-label="Orders for new units" onChange={(e) => onSetNewOrders(((e.target as HTMLSelectElement).value || null) as NewUnitOrder | null)}>
+                <option value="">No orders</option>
+                {NEW_UNIT_ORDERS.filter((o) => o === newOrders || newUnitOrderFits(cursor, o)).map((o) => (
+                  <option key={o} value={o}>{NEW_ORDER_NAMES[o]}{newUnitOrderFits(cursor, o) ? '' : ` (not for ${UNIT_STATS[cursor].name})`}</option>
+                ))}
+              </select>
+            </label>
+          )}
+          {onSetNewOrders && cursor !== null && newOrders && routes.some((r) => r.types.includes(cursor)) && (
+            <p class="muted">{UNIT_STATS[cursor].name} is on a route from here, so it follows the route instead.</p>
+          )}
           {defenceBlock}
         </>
       ) : mode === 'city' ? (
@@ -231,6 +249,7 @@ export function CityScreen({ view, city, anchor, color, error, onPick, onRename,
                 {' '}<span class="muted">{ordersText(view, u) === 'None' ? '· no orders' : `· ${ordersText(view, u)}`}</span>
               </li>)}</ul>}
           {bar ?? <p class="muted">Not building anything.</p>}
+          {newOrders && <p class="muted">New units: {NEW_ORDER_NAMES[newOrders]}</p>}
           {routes.map((r) => <p class="muted" key={`${r.destId}-${r.types.join()}`}>Route: {routeSummary(view, r, city.id)}</p>)}
         </>
       ) : (

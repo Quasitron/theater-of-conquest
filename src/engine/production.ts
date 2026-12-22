@@ -1,5 +1,6 @@
-import type { City, GameEvent, GameState, PlayerId, UnitType } from './types';
-import { UNIT_STATS } from './units';
+import type { City, GameEvent, GameState, NewUnitOrder, PlayerId, Unit, UnitType } from './types';
+import { NEW_UNIT_ORDERS, UNIT_STATS } from './units';
+import { validateOrders } from './orders';
 import { isCoastal } from './map';
 import { spawnUnit } from './query';
 import { applyRoute, dropStaleRoute } from './routes';
@@ -56,6 +57,23 @@ export function setNextProduction(s: GameState, city: City, type: UnitType | nul
   return null;
 }
 
+/** Sets (or with null, clears) the orders the city gives each unit it builds. */
+export function setNewUnitOrders(city: City, player: PlayerId, orders: NewUnitOrder | null): string | null {
+  if (orders === null) delete city.newUnitOrders;
+  else if (!NEW_UNIT_ORDERS.includes(orders)) return 'unknown orders';
+  else city.newUnitOrders = { kind: orders, by: player };
+  return null;
+}
+
+/** A newly built unit gets the city's orders when its type can follow them. A route for its type always comes first. */
+function applyNewUnitOrders(s: GameState, city: City, u: Unit): void {
+  const set = city.newUnitOrders;
+  if (!set || u.orders !== null) return;
+  if (set.by !== city.owner) { delete city.newUnitOrders; return; }
+  if (city.routes?.some((r) => r.types.includes(u.type))) return; // even when the way is shut just now
+  if (validateOrders(s, u, { kind: set.kind }) === null) u.orders = { kind: set.kind };
+}
+
 export function advanceProduction(s: GameState, pid: PlayerId, events: GameEvent[]): void {
   for (const city of s.cities) {
     if (city.owner !== pid) continue;
@@ -79,6 +97,7 @@ export function advanceProduction(s: GameState, pid: PlayerId, events: GameEvent
         delete city.nextProduction;
       }
       applyRoute(s, city, u);
+      applyNewUnitOrders(s, city, u);
       events.push({ type: 'unitProduced', unitId: u.id, cityId: city.id, unitType: u.type });
     }
   }
