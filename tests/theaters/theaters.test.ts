@@ -38,9 +38,12 @@ describe('historical theaters', () => {
     }
   });
 
-  it('gives every Korea home, Japan included, a fair number of cities on foot before its rivals', async () => {
-    const t = await loadTheater('korea');
-    expect(t.nations.map((n) => n.name).sort()).toEqual(['China', 'Japan', 'North Korea', 'South Korea']);
+  it.each([
+    ['korea', ['China', 'Japan', 'North Korea', 'South Korea'], 12],
+    ['southeast-asia', ['China', 'Indonesia', 'Malaysia', 'Myanmar', 'Philippines', 'Thailand', 'Vietnam'], 14],
+  ])('gives every %s home a fair number of cities on foot before its rivals', async (id, names, least) => {
+    const t = await loadTheater(id);
+    expect(t.nations.map((n) => n.name).sort()).toEqual(names);
     const walk = t.nations.map((n) => {
       const turns = new Map<number, number>([[t.cities[n.start].y * t.width + t.cities[n.start].x, 0]]);
       for (const [at, d] of turns) {
@@ -57,7 +60,7 @@ describe('historical theaters', () => {
         const k = c.y * t.width + c.x, mine = walk[i].get(k) ?? Infinity;
         return mine <= 30 && walk.every((w, j) => j === i || mine < (w.get(k) ?? Infinity));
       });
-      expect(first.length, t.nations[i].name).toBeGreaterThanOrEqual(12);
+      expect(first.length, t.nations[i].name).toBeGreaterThanOrEqual(least);
     }
   });
 

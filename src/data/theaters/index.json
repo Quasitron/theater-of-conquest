@@ -139,13 +139,13 @@
   "width": 80,
   "height": 88,
   "wrap": false,
-  "cities": 145,
+  "cities": 143,
   "nations": [
    "China",
    "Indonesia",
-   "Thailand",
-   "Myanmar",
    "Vietnam",
+   "Myanmar",
+   "Thailand",
    "Philippines",
    "Malaysia"
   ]
