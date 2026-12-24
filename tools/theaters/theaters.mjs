@@ -191,11 +191,35 @@ export const THEATERS = [
     width: 80,
     landThreshold: 0.25,
     landPerCity: 18,
+    citySpacing: 2,
     minNationCities: 3,
     forestShare: 0.35,
     roughMean: 700,
     roughPeak: 1500,
-    startNations: ['Vietnam', 'Thailand', 'Myanmar', 'Indonesia', 'Philippines', 'Malaysia', 'China', 'Cambodia'],
+    // Seven even homes. A transport takes 30 turns to build, so each home's share of the cities is set by what it can
+    // reach on foot; the outer islands are prizes for the fleets.
+    nationAreas: [
+      { name: 'Outer East Indies', from: ['Indonesia'], boxes: [[108.5, 128, -4.5, 8], [115.3, 128, -11, 8]] },
+      { name: 'Borneo', from: ['Malaysia'], boxes: [[108.5, 120, 0, 8]] },
+      { name: 'Southern Islands', from: ['Philippines'], boxes: [[116, 128, 4, 12.5]] },
+    ],
+    startNations: ['China', 'Vietnam', 'Thailand', 'Myanmar', 'Malaysia', 'Indonesia', 'Philippines'],
+    startCity: { China: 'Guangzhou', Vietnam: 'Hanoi', Thailand: 'Bangkok', Myanmar: 'Naypyidaw', Malaysia: 'Kuala Lumpur', Indonesia: 'Jakarta', Philippines: 'Manila' },
+    mustHave: ['Guangzhou', 'Hanoi', 'Bangkok', 'Naypyidaw', 'Kuala Lumpur', 'Jakarta', 'Manila'],
+    cityZones: [
+      { nations: ['China'], cities: 22 },
+      { nations: ['Vietnam'], cities: 18 },
+      { nations: ['Thailand'], cities: 10 },
+      { nations: ['Myanmar'], cities: 16 },
+      { nations: ['Malaysia'], cities: 8 },
+      { nations: ['Indonesia'], cities: 22 },
+      { nations: ['Philippines'], cities: 18 },
+      { nations: ['Laos', 'Cambodia'], cities: 4 },
+      { nations: ['Outer East Indies'], cities: 14 },
+      { nations: ['Borneo', 'Brunei'], cities: 6 },
+      { nations: ['Southern Islands'], cities: 8 },
+      { cities: 7 }, // India's east, Taiwan and the rest
+    ],
   },
   {
     id: 'middle-east',

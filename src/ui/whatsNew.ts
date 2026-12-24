@@ -16,6 +16,13 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: 'southeast-asia-rebalance',
+    version: '0.9.192',
+    date: '2026-12-24',
+    title: 'A fairer Southeast Asia',
+    text: ['All seven homes now have about the same number of cities to walk to, the Philippines and Indonesia included.', 'This applies to new games; saved games keep their old map.'],
+  },
+  {
     id: 'new-unit-orders',
     version: '0.9.191',
     date: '2026-12-22',
